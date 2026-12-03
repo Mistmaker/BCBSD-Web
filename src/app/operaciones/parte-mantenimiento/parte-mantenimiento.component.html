@@ -44,7 +44,7 @@
               </c-col>
               <c-col md="3">
                 <label cLabel for="parte_tipo">Tipo de parte</label>
-                <select cSelect id="parte_tipo" name="parte_tipo" [(ngModel)]="parte.parte_tipo" required [disabled]="!esNuevo || soloLectura">
+                <select cSelect id="parte_tipo" name="parte_tipo" [(ngModel)]="parte.parte_tipo" (ngModelChange)="tipoCambio()" required [disabled]="!esNuevo || soloLectura">
                   <option *ngFor="let t of tiposParte" [value]="t">{{ t === 'AUXILIO' ? 'Auxilio (PA)' : 'Incendio (PI)' }}</option>
                 </select>
               </c-col>
@@ -306,8 +306,8 @@
             </p>
           </section>
 
-          <!-- TIPO DE AUXILIO -->
-          <section class="part-section">
+          <!-- TIPO DE AUXILIO (solo auxilio) -->
+          <section class="part-section" *ngIf="!esIncendio">
             <div class="section-heading">
               <div class="section-title">Tipo de auxilio</div>
               <button cButton type="button" color="primary" size="sm" (click)="agregarTipoAuxilio()"><i class="fa-solid fa-plus"></i> Agregar clasificación</button>
@@ -345,12 +345,13 @@
             </div>
           </section>
 
-          <!-- POSIBLES CAUSAS -->
-          <section class="part-section">
+          <!-- POSIBLES CAUSAS (auxilio; las del incendio van en Datos del incendio) -->
+          <section class="part-section" *ngIf="!esIncendio">
             <div class="section-heading">
               <div class="section-title">Posibles causas</div>
               <button cButton type="button" color="primary" size="sm" (click)="agregarCausa()"><i class="fa-solid fa-plus"></i> Agregar causa</button>
             </div>
+            <p class="small text-body-secondary">Se ofrecen las clasificaciones de los tipos de auxilio registrados arriba.</p>
             <div class="table-responsive">
               <table class="table table-bordered align-middle detail-table">
                 <thead><tr><th>Clave</th><th>Clasificación</th><th>Posible causa</th><th>Especifique</th><th></th></tr></thead>
@@ -467,7 +468,7 @@
             <div class="table-responsive">
               <table class="table table-bordered align-middle detail-table">
                 <thead><tr><th>N.º hoja 002</th><th>Tipo de identificación</th><th>N.º identificación</th><th>Apellidos y nombres</th><th>Edad</th><th>Tipo edad</th>
-                  <th>Sexo</th><th>Signos / síntomas</th><th>Traslado</th><th></th></tr></thead>
+                  <th>Sexo</th><th *ngIf="esIncendio">Afectación</th><th>Signos / síntomas</th><th>Traslado</th><th></th></tr></thead>
                 <tbody>
                   <tr *ngFor="let v of parte.victimas; let i = index">
                     <td><input cFormControl [name]="'victima_hoja_' + i" [(ngModel)]="v.parte_victima_numero_hoja" aria-label="Hoja 002" /></td>
@@ -480,13 +481,15 @@
                         <option *ngFor="let t of tiposEdad" [value]="t">{{ t }}</option></select></td>
                     <td><select cSelect [name]="'victima_sexo_' + i" [(ngModel)]="v.parte_victima_sexo" aria-label="Sexo">
                         <option value="">—</option><option *ngFor="let s of sexos" [value]="s">{{ s }}</option></select></td>
+                    <td *ngIf="esIncendio"><select cSelect [name]="'victima_afectacion_' + i" [(ngModel)]="v.parte_victima_afectacion" aria-label="Afectación">
+                        <option value="">—</option><option *ngFor="let a of afectaciones" [value]="a">{{ a }}</option></select></td>
                     <td><input cFormControl [name]="'victima_signos_' + i" [(ngModel)]="v.parte_victima_signos_sintomas" aria-label="Signos y síntomas" /></td>
                     <td><select cSelect [name]="'victima_traslado_' + i" [(ngModel)]="v.parte_victima_traslado" aria-label="Traslado">
                         <option value="">—</option><option *ngFor="let t of traslados" [value]="t">{{ t }}</option></select></td>
                     <td><button cButton type="button" color="danger" variant="outline" size="sm" aria-label="Quitar" (click)="quitarDetalle(parte.victimas, i)">
                       <i class="fa-solid fa-trash"></i></button></td>
                   </tr>
-                  <tr *ngIf="!parte.victimas.length"><td colspan="10" class="empty-row">Ninguna.</td></tr>
+                  <tr *ngIf="!parte.victimas.length"><td [attr.colspan]="esIncendio ? 11 : 10" class="empty-row">Ninguna.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -566,12 +569,12 @@
                 <label cLabel for="parte_area_destruida_m2">Área destruida (m²)</label>
                 <input cFormControl id="parte_area_destruida_m2" name="parte_area_destruida_m2" type="number" min="0" step="any" [(ngModel)]="parte.parte_area_destruida_m2" />
               </c-col>
-              <c-col md="4">
+              <c-col md="4" *ngIf="esForestal || parte.parte_total_superficie_quemada_m2">
                 <label cLabel for="parte_total_superficie_quemada_m2">Superficie quemada (m²)</label>
                 <input cFormControl id="parte_total_superficie_quemada_m2" name="parte_total_superficie_quemada_m2" type="number" min="0" step="any"
                        [(ngModel)]="parte.parte_total_superficie_quemada_m2" />
               </c-col>
-              <c-col md="6">
+              <c-col md="6" *ngIf="esForestal || (parte.parte_especies_predominantes && parte.parte_especies_predominantes !== 'NINGUNA')">
                 <label cLabel for="parte_especies_predominantes">Especies predominantes (forestal)</label>
                 <input cFormControl id="parte_especies_predominantes" name="parte_especies_predominantes" [(ngModel)]="parte.parte_especies_predominantes" />
               </c-col>
@@ -594,6 +597,37 @@
                 <input cFormControl id="parte_otros_datos_causante" name="parte_otros_datos_causante" [(ngModel)]="parte.parte_otros_datos_causante" />
               </c-col>
             </c-row>
+
+            <div class="section-heading mt-4">
+              <h3 class="subsection-title mb-0">Causas del incendio</h3>
+              <button cButton type="button" color="primary" size="sm" (click)="agregarCausa()"><i class="fa-solid fa-plus"></i> Agregar causa</button>
+            </div>
+            <p class="small text-body-secondary">
+              Puede registrar varias causas.
+              <span *ngIf="requiereCausa">Para finalizar el parte se necesita al menos una.</span>
+              <span *ngIf="!requiereCausa">Una falsa alarma, simulacro o inspección no necesita causa.</span>
+            </p>
+            <div class="table-responsive">
+              <table class="table table-bordered align-middle detail-table">
+                <thead><tr><th>Clave</th><th>Causa</th><th>Especifique</th><th></th></tr></thead>
+                <tbody>
+                  <tr *ngFor="let c of parte.causas; let i = index">
+                    <td><select cSelect [name]="'causa_inc_clave_' + i" [(ngModel)]="c.parte_causa_clave" aria-label="Clave">
+                        <option value="">—</option>
+                        <option *ngFor="let k of cat?.claves" [value]="k">{{ k }}</option>
+                      </select></td>
+                    <td><select cSelect [name]="'causa_inc_' + i" [(ngModel)]="c.parte_causa_descripcion" aria-label="Causa del incendio">
+                        <option value="">Seleccione...</option>
+                        <option *ngFor="let k of causasIncendio" [value]="k">{{ k }}</option>
+                      </select></td>
+                    <td><input cFormControl [name]="'causa_inc_especifique_' + i" [(ngModel)]="c.parte_causa_especifique" aria-label="Especifique" /></td>
+                    <td><button cButton type="button" color="danger" variant="outline" size="sm" aria-label="Quitar" (click)="quitarDetalle(parte.causas, i)">
+                      <i class="fa-solid fa-trash"></i></button></td>
+                  </tr>
+                  <tr *ngIf="!parte.causas.length"><td colspan="4" class="empty-row">Sin causas registradas.</td></tr>
+                </tbody>
+              </table>
+            </div>
           </section>
 
           <!-- DAÑOS Y OPERACIONES -->

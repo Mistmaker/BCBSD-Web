@@ -170,6 +170,8 @@ export class ParteVictimaDetalle {
   parte_victima_tipo_edad = 'años';
   parte_victima_sexo = '';
   parte_victima_signos_sintomas = '';
+  /** Solo partes de incendio: Asfixia, Quemaduras, Caída, Otras */
+  parte_victima_afectacion = '';
   parte_victima_traslado = '';
 }
 
@@ -223,8 +225,12 @@ export interface CatalogosParte {
   recursos: RecursoCatalogo[];
   formas_aviso: string[];
   apoyos: string[];
-  tipos_incendio: { id: number; descripcion: string }[];
-  naturalezas: { id: number; descripcion: string }[];
+  tipos_incendio: { id: number; codigo?: string; descripcion: string }[];
+  naturalezas: { id: number; codigo?: string; descripcion: string }[];
+  /** Reglas por tipo de parte (API): clasificación de las causas de incendio, tipos de incendio sin causa y afectación de víctimas */
+  causa_incendio?: string;
+  incendio_sin_causa?: string[];
+  afectaciones?: string[];
   rangos: string[];
   pelotones: string[];
   claves: string[];
@@ -273,6 +279,81 @@ export function causasDe(cat: CausaCatalogo[], clasificacion: string): string[] 
   return cat.filter(c => c.clasificacion === clasificacion).map(c => c.descripcion);
 }
 
+/** Clasificación de las causas de incendio (lista unificada del catálogo de causas) */
+export const CAUSA_INCENDIO = 'Incendio';
+/** Tipos de incendio que no exigen causa al finalizar (respaldo si el API no los envía) */
+export const INCENDIO_SIN_CAUSA = ['FALSA_ALARMA', 'SIMULACRO', 'INSPECCION_SIRENA_BALIZA', 'INSPECCION_SIN_SIRENA_BALIZA'];
+
+const igual = (a: string | null | undefined, b: string | null | undefined) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
+/**
+ * Clasificaciones de causa que admite el parte. Incendio: solo la de incendio. Auxilio: nunca la de incendio y, si ya
+ * tiene tipos de auxilio, solo las clasificaciones de esos tipos.
+ */
+export function clasificacionesCausaPara(cat: CatalogosParte | null | undefined, p: Pick<ParteModel, 'parte_tipo' | 'tipos_auxilio'>): string[] {
+  const incendio = cat?.causa_incendio ?? CAUSA_INCENDIO;
+  if (p.parte_tipo === 'INCENDIO') return [incendio];
+  const todas = clasificacionesCausa(cat?.causas ?? []).filter(c => !igual(c, incendio));
+  const elegidas = unicos(p.tipos_auxilio.map(t => t.parte_auxilio_clasificacion).filter(Boolean));
+  return elegidas.length ? todas.filter(c => elegidas.some(e => igual(e, c))) : todas;
+}
+
+/** Un incendio exige causa al finalizar, salvo si todos sus tipos son falsa alarma, simulacro o inspección */
+export function incendioRequiereCausa(cat: CatalogosParte | null | undefined, tiposIds: number[]): boolean {
+  const sinCausa = cat?.incendio_sin_causa ?? INCENDIO_SIN_CAUSA;
+  const codigos = tiposIds.map(id => cat?.tipos_incendio.find(t => t.id === Number(id))?.codigo).filter((c): c is string => !!c);
+  return !codigos.length || codigos.some(c => !sinCausa.includes(c));
+}
+
+/** Incendio forestal o en bosque / campo: se registran superficie quemada y especies predominantes */
+export function esIncendioForestal(cat: CatalogosParte | null | undefined, p: Pick<ParteModel, 'tipos_incendio' | 'naturalezas'>): boolean {
+  const tipo = (p.tipos_incendio ?? []).some(id => cat?.tipos_incendio.find(t => t.id === Number(id))?.codigo === 'FORESTAL');
+  const lugar = (p.naturalezas ?? []).some(id => cat?.naturalezas.find(n => n.id === Number(id))?.codigo === 'BOSQUE_CAMPO');
+  return tipo || lugar;
+}
+
+/** Al cambiar el tipo de un parte nuevo, quita lo que pertenece al otro tipo (no se guardan datos cruzados) */
+export function ajustarPorTipo(p: ParteModel, cat: CatalogosParte | null | undefined): void {
+  const incendio = cat?.causa_incendio ?? CAUSA_INCENDIO;
+  if (p.parte_tipo === 'INCENDIO') {
+    p.tipos_auxilio = [];
+    p.causas = p.causas.filter(c => igual(c.parte_causa_clasificacion, incendio));
+  } else {
+    p.tipos_incendio = [];
+    p.naturalezas = [];
+    p.causas = p.causas.filter(c => !igual(c.parte_causa_clasificacion, incendio));
+    p.victimas.forEach(v => v.parte_victima_afectacion = '');
+  }
+}
+
+/** Revisión de las causas y de lo que exige cada tipo al finalizar (el API valida lo mismo) */
+export function validarPorTipo(p: ParteModel, cat: CatalogosParte | null | undefined): string[] {
+  const errores: string[] = [];
+  const causas = p.causas.filter(c => c.parte_causa_descripcion || c.parte_causa_clasificacion);
+  const permitidas = clasificacionesCausaPara(cat, p);
+  const vistas = new Set<string>();
+  causas.forEach((c, i) => {
+    if (!c.parte_causa_descripcion) errores.push(`Causa ${i + 1}: seleccione la causa.`);
+    else if (p.parte_tipo === 'AUXILIO' && !permitidas.some(k => igual(k, c.parte_causa_clasificacion))) {
+      errores.push(`Causa ${i + 1}: "${c.parte_causa_clasificacion || 'sin clasificación'}" no corresponde a los tipos de auxilio del parte.`);
+    }
+    const clave = `${(c.parte_causa_clasificacion ?? '').toLowerCase()}|${(c.parte_causa_descripcion ?? '').toLowerCase()}`;
+    if (c.parte_causa_descripcion && vistas.has(clave)) errores.push(`Causa ${i + 1}: "${c.parte_causa_descripcion}" está repetida.`);
+    vistas.add(clave);
+  });
+  if (p.parte_estado === 'FINALIZADO') {
+    if (p.parte_tipo === 'AUXILIO' && !p.tipos_auxilio.some(t => t.parte_auxilio_clasificacion)) {
+      errores.push('Para finalizar el parte de auxilio registre al menos un tipo de auxilio.');
+    }
+    if (p.parte_tipo === 'INCENDIO') {
+      if (!(p.tipos_incendio ?? []).length) errores.push('Para finalizar el parte de incendio seleccione el tipo de incendio.');
+      if (!(p.naturalezas ?? []).length) errores.push('Para finalizar el parte de incendio seleccione la naturaleza del lugar.');
+      if (!causas.length && incendioRequiereCausa(cat, p.tipos_incendio ?? [])) errores.push('Para finalizar el parte de incendio registre al menos una causa.');
+    }
+  }
+  return errores;
+}
+
 /** '2026-03-05T22:14' o '2026-03-05 22:14:00' -> milisegundos (null si está vacío o es inválido) */
 function ms(fh: string | null | undefined): number | null {
   if (!fh) return null;
@@ -298,7 +379,7 @@ export function kmRecorridos(v: ParteVehiculoDetalle): number | null {
 }
 
 /** Revisión antes de enviar (el API valida lo mismo). Devuelve los mensajes a corregir. */
-export function validarParte(p: ParteModel, hoy = fechaISO(new Date())): string[] {
+export function validarParte(p: ParteModel, hoy = fechaISO(new Date()), cat?: CatalogosParte | null): string[] {
   const errores: string[] = [];
   if (!TIPOS_PARTE.includes(p.parte_tipo)) errores.push('Seleccione el tipo de parte.');
   if (!p.parte_fecha) errores.push('Indique la fecha del parte.');
@@ -323,7 +404,7 @@ export function validarParte(p: ParteModel, hoy = fechaISO(new Date())): string[
       errores.push(`Vehículo ${i + 1}: las horas deben ir en orden (despacho, salida, arribo, fin de operaciones).`);
     }
   });
-  return errores;
+  return errores.concat(validarPorTipo(p, cat));
 }
 
 /** Hora de inicio por defecto de los vehículos: fecha del aviso (o del parte) con la hora del aviso */

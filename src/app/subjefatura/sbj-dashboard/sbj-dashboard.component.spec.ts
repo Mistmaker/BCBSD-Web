@@ -15,7 +15,9 @@ describe('SbjDashboardComponent', () => {
     por_mes: [{ mes: '2026-10', incendio: 1, auxilio: 2 }, { mes: '2026-11', incendio: 3, auxilio: 3 }],
     incendio: { ...vacia(), resumen: { partes: 4, victimas: 1, fallecidos: 1, respuesta_prom_min: 15, area_destruida_m2: 120, superficie_quemada_m2: 0,
       causante_identificado: 1, causante_no_identificado: 2 }, tipos_incendio: [{ nombre: 'Forestal', detalle: null, partes: 3 }],
-      naturalezas: [{ nombre: 'Vivienda', detalle: null, partes: 2 }], por_hora: Array(24).fill(0).map((_, h) => h === 14 ? 3 : 0) },
+      naturalezas: [{ nombre: 'Vivienda', detalle: null, partes: 2 }],
+      causas: [{ nombre: 'Eléctrica', detalle: 'Incendio', partes: 2 }, { nombre: 'Descuido', detalle: 'Incendio', partes: 1 }],
+      afectaciones: [{ nombre: 'Quemaduras', detalle: null, partes: 1 }], por_hora: Array(24).fill(0).map((_, h) => h === 14 ? 3 : 0) },
     auxilio: { ...vacia(), resumen: { partes: 5, victimas: 2, fallecidos: 0, respuesta_prom_min: 10 },
       clasificaciones: [{ nombre: 'Auxilio', detalle: null, partes: 4 }], subclasificaciones: [{ nombre: 'Auxilio / Tala de árboles', detalle: 'Tala', partes: 3 }] },
     puntos: [],
@@ -38,10 +40,17 @@ describe('SbjDashboardComponent', () => {
     expect(texto).toContain('120 m²');
     expect(texto).toContain('Forestal');
     expect(texto).toContain('Hora: 14:00 – 14:59');
+    expect(texto).toContain('Causas del incendio');
+    expect(texto).toContain('Eléctrica');
+    expect(texto).not.toContain('Eléctrica (Incendio)');
+    expect(texto).toContain('Víctimas por afectación');
+    expect(texto).toContain('Víctimas%Quemaduras1100 %'); // columna Víctimas; 1 de 1 víctima
     c.elegir('AUXILIO');
     f.detectChanges();
     texto = el.textContent!.replace(/\s+/g, ' ');
     expect(texto).toContain('Auxilio / Tala de árboles (Tala)');
     expect(texto).not.toContain('Área destruida');
+    expect(texto).not.toContain('Víctimas por afectación');
+    expect(texto).toContain('Posibles causas');
   });
 });

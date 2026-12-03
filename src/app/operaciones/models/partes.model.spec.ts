@@ -1,4 +1,5 @@
 import {
+  ajustarPorTipo, CatalogosParte, clasificacionesCausaPara, esIncendioForestal, incendioRequiereCausa, ParteCausaDetalle, ParteVictimaDetalle, validarPorTipo,
   causasDe, clasificacionesAuxilio, fechaHoraAviso, idTipoAuxilio, kmRecorridos, minutosRespuesta, ParteModel, ParteTipoAuxilioDetalle,
   ParteVehiculoDetalle, PartePersonalDetalle, ROL_MANDO, subclasificacionesAuxilio, TipoAuxilioCatalogo, usosAuxilio, validarParte
 } from './partes.model';
@@ -73,3 +74,78 @@ describe('partes.model', () => {
     expect(validarParte(sinVehiculo, '2026-11-22')).toContain('Registre al menos un vehículo.');
   });
 });
+
+describe('partes de auxilio e incendio', () => {
+  const cat = {
+    causas: [
+      { causa_id: 1, clasificacion: 'Auxilio', descripcion: 'Daño de tubería' }, { causa_id: 2, clasificacion: 'Rescate', descripcion: 'Caída' },
+      { causa_id: 3, clasificacion: 'Incendio', descripcion: 'Eléctrica' }, { causa_id: 4, clasificacion: 'Incendio', descripcion: 'Descuido' },
+    ],
+    tipos_incendio: [{ id: 1, codigo: 'DECLARADO', descripcion: 'Declarado' }, { id: 2, codigo: 'FALSA_ALARMA', descripcion: 'Falsa alarma' },
+      { id: 3, codigo: 'FORESTAL', descripcion: 'Forestal' }],
+    naturalezas: [{ id: 1, codigo: 'VIVIENDA', descripcion: 'Vivienda' }, { id: 7, codigo: 'BOSQUE_CAMPO', descripcion: 'Bosque / campo' }],
+    causa_incendio: 'Incendio', incendio_sin_causa: ['FALSA_ALARMA', 'SIMULACRO'], afectaciones: ['Asfixia', 'Quemaduras', 'Caída', 'Otras'],
+  } as unknown as CatalogosParte;
+  const causa = (clasificacion: string, descripcion: string) => Object.assign(new ParteCausaDetalle(), { parte_causa_clasificacion: clasificacion, parte_causa_descripcion: descripcion });
+  const tipoAux = (c: string) => Object.assign(new ParteTipoAuxilioDetalle(), { parte_auxilio_clasificacion: c });
+
+  it('clasificaciones de causa: incendio solo la suya; auxilio las de sus tipos y nunca la de incendio', () => {
+    const p = new ParteModel(new Date(2026, 10, 20));
+    expect(clasificacionesCausaPara(cat, p)).toEqual(['Auxilio', 'Rescate']);
+    p.tipos_auxilio = [tipoAux('Rescate')];
+    expect(clasificacionesCausaPara(cat, p)).toEqual(['Rescate']);
+    p.parte_tipo = 'INCENDIO';
+    expect(clasificacionesCausaPara(cat, p)).toEqual(['Incendio']);
+  });
+
+  it('la causa no se exige en falsa alarma; forestal o bosque pide superficie', () => {
+    expect(incendioRequiereCausa(cat, [1])).toBeTrue();
+    expect(incendioRequiereCausa(cat, [2])).toBeFalse();
+    expect(incendioRequiereCausa(cat, [1, 2])).toBeTrue();
+    expect(incendioRequiereCausa(cat, [])).toBeTrue();
+    expect(esIncendioForestal(cat, { tipos_incendio: [3], naturalezas: [] })).toBeTrue();
+    expect(esIncendioForestal(cat, { tipos_incendio: [1], naturalezas: [7] })).toBeTrue();
+    expect(esIncendioForestal(cat, { tipos_incendio: [1], naturalezas: [1] })).toBeFalse();
+  });
+
+  it('al cambiar el tipo se quitan los datos del otro tipo', () => {
+    const p = new ParteModel(new Date(2026, 10, 20));
+    p.tipos_auxilio = [tipoAux('Auxilio')];
+    p.causas = [causa('Auxilio', 'Daño de tubería'), causa('Incendio', 'Eléctrica')];
+    p.parte_tipo = 'INCENDIO';
+    ajustarPorTipo(p, cat);
+    expect(p.tipos_auxilio).toEqual([]);
+    expect(p.causas.map(c => c.parte_causa_descripcion)).toEqual(['Eléctrica']);
+    p.tipos_incendio = [1];
+    p.victimas = [Object.assign(new ParteVictimaDetalle(), { parte_victima_afectacion: 'Asfixia' })];
+    p.parte_tipo = 'AUXILIO';
+    ajustarPorTipo(p, cat);
+    expect(p.causas).toEqual([]);
+    expect(p.tipos_incendio).toEqual([]);
+    expect(p.victimas[0].parte_victima_afectacion).toBe('');
+  });
+
+  it('reglas al finalizar y causas válidas por tipo', () => {
+    const p = new ParteModel(new Date(2026, 10, 20));
+    p.parte_estado = 'FINALIZADO';
+    expect(validarPorTipo(p, cat)).toContain('Para finalizar el parte de auxilio registre al menos un tipo de auxilio.');
+    p.tipos_auxilio = [tipoAux('Auxilio')];
+    p.causas = [causa('Rescate', 'Caída'), causa('Auxilio', 'Daño de tubería'), causa('Auxilio', 'Daño de tubería')];
+    const e = validarPorTipo(p, cat);
+    expect(e.some(x => x.includes('no corresponde'))).toBeTrue();
+    expect(e.some(x => x.includes('repetida'))).toBeTrue();
+
+    const i = new ParteModel(new Date(2026, 10, 20));
+    i.parte_tipo = 'INCENDIO';
+    i.parte_estado = 'FINALIZADO';
+    expect(validarPorTipo(i, cat)).toEqual(['Para finalizar el parte de incendio seleccione el tipo de incendio.',
+      'Para finalizar el parte de incendio seleccione la naturaleza del lugar.', 'Para finalizar el parte de incendio registre al menos una causa.']);
+    i.tipos_incendio = [2];
+    i.naturalezas = [1];
+    expect(validarPorTipo(i, cat)).toEqual([], 'falsa alarma sin causa');
+    i.tipos_incendio = [1];
+    i.causas = [causa('Incendio', 'Eléctrica'), causa('Incendio', 'Descuido')];
+    expect(validarPorTipo(i, cat)).toEqual([], 'varias causas de incendio');
+  });
+});
+

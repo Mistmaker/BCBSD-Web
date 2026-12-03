@@ -10,7 +10,8 @@ import { NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent 
 import Swal from 'sweetalert2';
 import * as L from 'leaflet';
 import {
-  BLOQUES_RECURSOS, CatalogosParte, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausa, fechaHoraAviso, kmRecorridos, minutosRespuesta,
+  ajustarPorTipo, BLOQUES_RECURSOS, CatalogosParte, CAUSA_INCENDIO, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausaPara,
+  esIncendioForestal, fechaHoraAviso, incendioRequiereCausa, kmRecorridos, minutosRespuesta,
   ParteCausaDetalle, ParteFallecidoDetalle, ParteModel, PartePersonaAsistidaDetalle, PartePersonalDetalle, ParteRecursoDetalle,
   ParteTipoAuxilioDetalle, ParteVehiculoDetalle, ParteVictimaDetalle, PersonalCatalogo, PROPIEDADES, RecursoCatalogo, ROL_MANDO, ROLES_PERSONAL,
   SEXOS, subclasificacionesAuxilio, TIPOS_DIA, TIPOS_EDAD, TIPOS_IDENTIFICACION, TIPOS_PARTE, TRASLADOS_VICTIMA, usosAuxilio, validarParte,
@@ -77,7 +78,17 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
   readonly usos = (c: string, s: string) => usosAuxilio(this.cat?.tipos_auxilio ?? [], c, s);
   readonly causas = (c: string) => causasDe(this.cat?.causas ?? [], c);
   get clasificaciones(): string[] { return clasificacionesAuxilio(this.cat?.tipos_auxilio ?? []); }
-  get clasificacionesCausa(): string[] { return clasificacionesCausa(this.cat?.causas ?? []); }
+  /** Auxilio: clasificaciones de sus tipos de auxilio (nunca la de incendio). Incendio: solo la de incendio. */
+  get clasificacionesCausa(): string[] { return clasificacionesCausaPara(this.cat, this.parte); }
+  get claseIncendio(): string { return this.cat?.causa_incendio ?? CAUSA_INCENDIO; }
+  /** Lista unificada de causas de incendio */
+  get causasIncendio(): string[] { return causasDe(this.cat?.causas ?? [], this.claseIncendio); }
+  get afectaciones(): string[] { return this.cat?.afectaciones ?? ['Asfixia', 'Quemaduras', 'Caída', 'Otras']; }
+  /** Forestal o bosque / campo: se piden superficie quemada y especies */
+  get esForestal(): boolean { return esIncendioForestal(this.cat, this.parte); }
+  /** Falsa alarma, simulacro o inspección no exigen causa */
+  get requiereCausa(): boolean { return incendioRequiereCausa(this.cat, this.parte.tipos_incendio ?? []); }
+  get esIncendio(): boolean { return this.parte.parte_tipo === 'INCENDIO'; }
   get respuesta(): number | null { return minutosRespuesta(this.parte); }
   get esNuevo(): boolean { return !this.parte.parte_id; }
   get puedeAnular(): boolean { return this.auth.tienePermiso('OPE_PARTE_ANULAR'); }
@@ -204,7 +215,16 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
   }
 
   agregarTipoAuxilio(): void { this.parte.tipos_auxilio.push(new ParteTipoAuxilioDetalle()); }
-  agregarCausa(): void { this.parte.causas.push(new ParteCausaDetalle()); }
+  agregarCausa(): void {
+    const c = new ParteCausaDetalle();
+    if (this.esIncendio) c.parte_causa_clasificacion = this.claseIncendio;
+    this.parte.causas.push(c);
+  }
+
+  /** Cambio de tipo en un parte nuevo: quita lo que pertenece al otro tipo (tipo de auxilio, causas, datos del incendio) */
+  tipoCambio(): void {
+    ajustarPorTipo(this.parte, this.cat);
+  }
   agregarPersonaAsistida(): void { this.parte.personas_asistidas.push(new PartePersonaAsistidaDetalle()); }
   agregarVictima(): void { this.parte.victimas.push(new ParteVictimaDetalle()); }
   agregarFallecido(): void { this.parte.fallecidos.push(new ParteFallecidoDetalle()); }
@@ -357,7 +377,7 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
     this.customStylesValidated = true;
     this.errorMessage = '';
     if (this.soloLectura || this.isLoading || this.isSaving) return;
-    this.errores = validarParte(this.parte);
+    this.errores = validarParte(this.parte, undefined, this.cat);
     if (form.invalid || this.errores.length) {
       Swal.fire('Revise el parte', [...(form.invalid ? ['Complete los campos obligatorios.'] : []), ...this.errores].join('<br>'), 'warning');
       return;
