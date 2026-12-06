@@ -10,7 +10,8 @@ import { NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent 
 import Swal from 'sweetalert2';
 import * as L from 'leaflet';
 import {
-  ajustarPorTipo, BLOQUES_RECURSOS, CatalogosParte, CAUSA_INCENDIO, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausaPara,
+  ajustarPorTipo, alternarCausa, alternarEnTexto, alternarId, alternarTipoAuxilio, BLOQUES_RECURSOS, CAUSA_AUXILIO, GuardiaParte, listaTexto,
+  personalParaParte, vehiculosDeEstacion, CatalogosParte, CAUSA_INCENDIO, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausaPara,
   esIncendioForestal, fechaHoraAviso, incendioRequiereCausa, kmRecorridos, minutosRespuesta,
   ParteCausaDetalle, ParteFallecidoDetalle, ParteModel, PartePersonaAsistidaDetalle, PartePersonalDetalle, ParteRecursoDetalle,
   ParteTipoAuxilioDetalle, ParteVehiculoDetalle, ParteVictimaDetalle, PersonalCatalogo, PROPIEDADES, RecursoCatalogo, ROL_MANDO, ROLES_PERSONAL,
@@ -89,6 +90,75 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
   /** Falsa alarma, simulacro o inspección no exigen causa */
   get requiereCausa(): boolean { return incendioRequiereCausa(this.cat, this.parte.tipos_incendio ?? []); }
   get esIncendio(): boolean { return this.parte.parte_tipo === 'INCENDIO'; }
+
+  // ---- Formato impreso: casillas ----
+  /** Tipos de auxilio del formato (20, en su orden) */
+  get tiposAuxilioFormato(): string[] { return (this.cat?.tipos_auxilio ?? []).map(t => t.clasificacion); }
+  /** Causas de auxilio del formato (24) */
+  get causasAuxilio(): string[] { return causasDe(this.cat?.causas ?? [], CAUSA_AUXILIO); }
+  get lugaresInicio(): string[] { return this.cat?.lugares_inicio ?? []; }
+  tipoMarcado(nombre: string): boolean { return this.parte.tipos_auxilio.some(t => t.parte_auxilio_clasificacion?.toLowerCase() === nombre.toLowerCase()); }
+  causaMarcada(desc: string): boolean { return this.parte.causas.some(c => c.parte_causa_descripcion?.toLowerCase() === desc.toLowerCase()); }
+  lugarMarcado(l: string): boolean { return listaTexto(this.parte.parte_lugar_posible_inicio).some(x => x.toLowerCase() === l.toLowerCase()); }
+  idMarcado(ids: number[], id: number): boolean { return (ids ?? []).map(Number).includes(Number(id)); }
+  alternarTipo(nombre: string): void { if (!this.soloLectura) alternarTipoAuxilio(this.parte, nombre); }
+  alternarCausaFormato(desc: string): void { if (!this.soloLectura) alternarCausa(this.parte, this.cat, desc); }
+  alternarLugar(l: string): void {
+    if (!this.soloLectura) this.parte.parte_lugar_posible_inicio = alternarEnTexto(this.parte.parte_lugar_posible_inicio, l, this.lugaresInicio);
+  }
+  alternarTipoIncendio(id: number): void { if (!this.soloLectura) this.parte.tipos_incendio = alternarId(this.parte.tipos_incendio ?? [], id); }
+  alternarNaturaleza(id: number): void { if (!this.soloLectura) this.parte.naturalezas = alternarId(this.parte.naturalezas ?? [], id); }
+
+  // ---- Pelotón de guardia (distributivo activo) ----
+  guardia: GuardiaParte | null = null;
+  guardiaConsultada = false;
+  /** El pelotón lo propuso el distributivo (se actualiza si cambian estación, fecha u hora); si el usuario lo cambia, se respeta */
+  private grupoAutomatico = true;
+  verTodosVehiculos = false;
+  /** Personal: primero el pelotón de guardia, luego la estación, otras unidades y quien no está en el distributivo */
+  get personalOrdenado() { return personalParaParte(this.cat?.personal ?? [], this.parte.fk_estacion_id, this.parte.fk_peloton_id); }
+  get vehiculosVisibles() { return vehiculosDeEstacion(this.cat?.vehiculos ?? [], this.parte.fk_estacion_id, this.verTodosVehiculos); }
+
+  /** Consulta el pelotón que estaba de guardia en la estación a la hora del aviso */
+  consultarGuardia(): void {
+    const fecha = this.parte.parte_fecha_aviso || this.parte.parte_fecha;
+    const hora = (this.parte.parte_hora_aviso || '').slice(0, 5);
+    if (!this.parte.fk_estacion_id || !fecha || !hora || this.soloLectura) return;
+    this.parteService.getGuardia(this.parte.fk_estacion_id, fecha, hora).subscribe({
+      next: (r) => {
+        this.guardia = r.guardia;
+        this.guardiaConsultada = true;
+        if (r.guardia && (this.grupoAutomatico || !this.parte.parte_grupo_asiste)) {
+          this.parte.parte_grupo_asiste = r.guardia.peloton_nombre;
+          this.parte.fk_peloton_id = r.guardia.peloton_id;
+          this.grupoAutomatico = true;
+        }
+      },
+      error: () => { this.guardia = null; this.guardiaConsultada = true; },
+    });
+  }
+
+  grupoCambio(): void {
+    this.grupoAutomatico = false;
+    this.parte.fk_peloton_id = this.guardia && this.parte.parte_grupo_asiste === this.guardia.peloton_nombre ? this.guardia.peloton_id : null;
+  }
+
+  /** Agrega al parte el personal del pelotón de guardia que aún no está registrado */
+  cargarPersonalGuardia(): void {
+    if (!this.guardia) return;
+    this.parte.personal = this.parte.personal.filter(x => x.fk_personal_id);
+    const ya = new Set(this.parte.personal.map(x => Number(x.fk_personal_id)));
+    for (const g of this.guardia.personal) {
+      if (!ya.has(g.personal_id)) {
+        const x = new PartePersonalDetalle();
+        x.fk_personal_id = g.personal_id;
+        x.parte_personal_rol = 'PERSONAL OPERATIVO';
+        x.parte_personal_grupo = this.guardia.peloton_nombre;
+        this.parte.personal.push(x);
+      }
+    }
+    if (!this.parte.personal.length) this.agregarPersonal();
+  }
   get respuesta(): number | null { return minutosRespuesta(this.parte); }
   get esNuevo(): boolean { return !this.parte.parte_id; }
   get puedeAnular(): boolean { return this.auth.tienePermiso('OPE_PARTE_ANULAR'); }
@@ -159,7 +229,7 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
       'personas_asistidas', 'victimas', 'fallecidos', 'tipos_incendio', 'naturalezas']) {
       p[k] = p[k] ?? [];
     }
-    for (const k of ['parte_provincia', 'parte_canton', 'parte_parroquia', 'fk_estacion_id', 'fk_personal_despacho_id']) {
+    for (const k of ['parte_provincia', 'parte_canton', 'parte_parroquia', 'fk_estacion_id', 'fk_personal_despacho_id', 'fk_peloton_id']) {
       p[k] = p[k] === null || p[k] === undefined || p[k] === '' ? null : Number(p[k]);
     }
     this.parte.vehiculos.forEach(v => {

@@ -51,12 +51,9 @@
             <c-input-group>
               <span cInputGroupText><i class="fa-solid fa-list"></i></span>
               <select cSelect id="estacion_tipo" name="estacion_tipo"
-                      [(ngModel)]="estacion.estacion_tipo" required>
+                      [(ngModel)]="estacion.estacion_tipo" (ngModelChange)="tipoCambio()" required>
                 <option value="" disabled>Seleccione un tipo</option>
-                <option value="ESTACION">ESTACION</option>
-                <option value="SUBESTACION">SUBESTACION</option>
-                <option value="GRUPO">GRUPO</option>
-                <option value="DIRECCION">DIRECCION</option>
+                <option *ngFor="let t of tiposUnidad" [value]="t.valor">{{ t.etiqueta }}</option>
               </select>
               <c-form-feedback [valid]="false">Seleccione el tipo de estación.</c-form-feedback>
             </c-input-group>
@@ -89,6 +86,28 @@
               </select>
               <c-form-feedback [valid]="false">Seleccione una jornada.</c-form-feedback>
             </c-input-group>
+          </c-col>
+
+          <c-col md="6">
+            <label cLabel for="estacion_descripcion">Nombre del lugar</label>
+            <input cFormControl id="estacion_descripcion" name="estacion_descripcion" [(ngModel)]="estacion.estacion_descripcion"
+                   placeholder="Ej.: Santa Martha" type="text" />
+            <div class="form-text">Se imprime en el parte junto al código (Estación X-1 Santa Martha).</div>
+          </c-col>
+
+          <c-col md="6" class="d-flex align-items-end">
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" id="estacion_atiende_partes" name="estacion_atiende_partes"
+                     [(ngModel)]="estacion.estacion_atiende_partes" />
+              <label class="form-check-label" for="estacion_atiende_partes">Atiende emergencias (registra partes de servicio)</label>
+            </div>
+          </c-col>
+
+          <c-col md="12">
+            <p class="small text-body-secondary mb-0">
+              <b>Jornada:</b> con una jornada de 24 horas o más los pelotones del distributivo rotan en guardia (24/48: un día de guardia y dos
+              de descanso; 48/96 en estaciones lejanas). Con jornada administrativa no hay rotación.
+            </p>
           </c-col>
 
           <c-col md="12">
