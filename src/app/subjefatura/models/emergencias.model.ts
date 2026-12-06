@@ -16,6 +16,8 @@ export interface SeccionEmergencias {
   por_hora: number[];
   tipos_incendio?: Conteo[];
   naturalezas?: Conteo[];
+  /** Solo incendio: víctimas por afectación (asfixia, quemaduras...). Cuenta personas, no partes. */
+  afectaciones?: Conteo[];
   clasificaciones?: Conteo[];
   subclasificaciones?: Conteo[];
 }

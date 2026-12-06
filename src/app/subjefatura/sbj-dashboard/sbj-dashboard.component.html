@@ -148,9 +148,9 @@
         </div>
         <div class="tabla-scroll" *ngIf="verTabla && b.items.length">
           <table cTable small class="mb-0">
-            <thead><tr><th>{{ b.titulo }}</th><th class="text-end">Partes</th><th class="text-end">%</th></tr></thead>
+            <thead><tr><th>{{ b.titulo }}</th><th class="text-end">{{ b.unidad ?? 'Partes' }}</th><th class="text-end">%</th></tr></thead>
             <tbody><tr *ngFor="let x of b.items"><td>{{ etiqueta(x) }}</td><td class="text-end">{{ x.partes }}</td>
-              <td class="text-end">{{ porcentaje(x.partes, s.resumen.partes) }}</td></tr></tbody>
+              <td class="text-end">{{ porcentaje(x.partes, b.total ?? s.resumen.partes) }}</td></tr></tbody>
           </table>
         </div>
         <p *ngIf="!b.items.length" class="small text-body-secondary mb-0">Sin datos en el período.</p>

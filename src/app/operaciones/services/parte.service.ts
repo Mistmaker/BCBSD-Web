@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { CatalogosParte, ParteModel, ParteResumen } from '../models/partes.model';
+import { CatalogosParte, GuardiaParte, ParteModel, ParteResumen } from '../models/partes.model';
 import { EstadisticasPartes } from '../models/partes-estadisticas.model';
 
 export interface FiltroPartes { desde?: string; hasta?: string; estacion?: number | null; tipo?: string; estado?: string; q?: string; }
@@ -24,6 +24,16 @@ export class ParteService {
 
   getCatalogos() {
     return this.http.get<CatalogosParte>(`${this.url}/getCatalogosParte.php`);
+  }
+
+  /** Informe estadístico imprimible (POST con los filtros y los gráficos en PNG) */
+  urlInformeEstadistico(): string {
+    return `${environment.API_URL}/reportes/operaciones/estadisticaPartes.php`;
+  }
+
+  /** Pelotón de guardia de la unidad en esa fecha y hora según el distributivo activo */
+  getGuardia(estacion: number, fecha: string, hora: string) {
+    return this.http.get<{ guardia: GuardiaParte | null }>(`${this.url}/getGuardiaParte.php`, { params: { estacion, fecha, hora } });
   }
 
   getEstadisticas(filtro: FiltroPartes) {

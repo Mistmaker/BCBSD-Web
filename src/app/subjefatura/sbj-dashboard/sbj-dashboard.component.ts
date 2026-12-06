@@ -19,6 +19,8 @@ import { EmergenciasService } from '../services/emergencias.service';
  * servicio, con pestañas Incendio y Auxilio y mapa de los puntos. Los recursos (vehículos, bomberos, herramientas)
  * están en el panel de Operaciones.
  */
+type Bloque = { titulo: string; nota: string; items: Conteo[]; unidad?: string; total?: number };
+
 @Component({
   selector: 'app-sbj-dashboard',
   imports: [CommonModule, FormsModule, ChartjsComponent, RowComponent, ColComponent, CardComponent, CardHeaderComponent, CardBodyComponent,
@@ -56,17 +58,25 @@ export class SbjDashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly oMes = computed(() => opcionesConteo(this.colores(), { apilado: true }));
   readonly oTop = computed(() => opcionesConteo(this.colores(), { horizontal: true }));
   readonly oHora = computed(() => opcionesConteo(this.colores()));
-  /** Bloques de la pestaña: título, explicación y conteos (incendio y auxilio tienen los suyos) */
+  /** Bloques de la pestaña: título, explicación y conteos (incendio y auxilio tienen los suyos). unidad/total: si no cuenta partes. */
   readonly bloques = computed(() => {
     const s = this.seccion();
     if (!s) return [];
-    const propios: { titulo: string; nota: string; items: Conteo[] }[] = this.tipo() === 'INCENDIO'
+    const incendio = this.tipo() === 'INCENDIO';
+    const propios: Bloque[] = incendio
       ? [{ titulo: 'Tipo de incendio', nota: 'Partes por tipo (un parte puede tener varios).', items: s.tipos_incendio ?? [] },
          { titulo: 'Naturaleza del lugar', nota: 'Vivienda, comercio, bosque...', items: s.naturalezas ?? [] }]
       : [{ titulo: 'Clasificación', nota: 'Tipo de auxilio del formato.', items: s.clasificaciones ?? [] },
          { titulo: 'Subclasificación y uso', nota: 'Detalle del tipo de auxilio (entre paréntesis, el uso).', items: s.subclasificaciones ?? [] }];
-    return [...propios,
-      { titulo: 'Posibles causas', nota: 'Entre paréntesis, la clasificación de la causa.', items: s.causas },
+    const causas: Bloque = incendio
+      // En incendio todas son de la lista de incendio: sin la clasificación entre paréntesis
+      ? { titulo: 'Causas del incendio', nota: 'Un parte puede tener varias causas.', items: s.causas.map(c => ({ ...c, detalle: null })) }
+      : { titulo: 'Posibles causas', nota: 'Entre paréntesis, la clasificación de la causa.', items: s.causas };
+    const victimas: Bloque[] = incendio && (s.afectaciones ?? []).length
+      ? [{ titulo: 'Víctimas por afectación', nota: 'Asfixia, quemaduras, caída... Cuenta personas, no partes.', items: s.afectaciones ?? [],
+           unidad: 'Víctimas', total: s.resumen.victimas }]
+      : [];
+    return [...propios, causas, ...victimas,
       { titulo: 'Parroquia', nota: 'Lugar de la emergencia.', items: s.por_parroquia },
       { titulo: 'Sector', nota: 'Los 15 sectores con más emergencias.', items: s.por_sector }];
   });

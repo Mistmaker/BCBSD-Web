@@ -101,3 +101,14 @@ fieldset {
   max-width: 100%;
   width: 480px;
 }
+
+/* Casillas como en el formato impreso: 5 columnas (4 en los bloques del incendio) */
+.casillas {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .35rem 1rem;
+}
+.casillas-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 991.98px) {
+  .casillas, .casillas-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

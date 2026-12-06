@@ -44,13 +44,13 @@
               </c-col>
               <c-col md="3">
                 <label cLabel for="parte_tipo">Tipo de parte</label>
-                <select cSelect id="parte_tipo" name="parte_tipo" [(ngModel)]="parte.parte_tipo" required [disabled]="!esNuevo || soloLectura">
+                <select cSelect id="parte_tipo" name="parte_tipo" [(ngModel)]="parte.parte_tipo" (ngModelChange)="tipoCambio()" required [disabled]="!esNuevo || soloLectura">
                   <option *ngFor="let t of tiposParte" [value]="t">{{ t === 'AUXILIO' ? 'Auxilio (PA)' : 'Incendio (PI)' }}</option>
                 </select>
               </c-col>
               <c-col md="3">
                 <label cLabel for="fk_estacion_id">Estación</label>
-                <select cSelect id="fk_estacion_id" name="fk_estacion_id" [(ngModel)]="parte.fk_estacion_id" required [disabled]="!esNuevo || soloLectura">
+                <select cSelect id="fk_estacion_id" name="fk_estacion_id" [(ngModel)]="parte.fk_estacion_id" (ngModelChange)="consultarGuardia()" required [disabled]="!esNuevo || soloLectura">
                   <option [ngValue]="null">Seleccione...</option>
                   <option *ngFor="let e of cat?.estaciones" [ngValue]="e.estacion_id">{{ e.estacion_nombre }}</option>
                 </select>
@@ -65,7 +65,7 @@
               </c-col>
               <c-col md="3">
                 <label cLabel for="parte_fecha">Fecha del parte</label>
-                <input cFormControl id="parte_fecha" name="parte_fecha" type="date" [(ngModel)]="parte.parte_fecha" required [readonly]="!esNuevo" />
+                <input cFormControl id="parte_fecha" name="parte_fecha" type="date" [(ngModel)]="parte.parte_fecha" (ngModelChange)="consultarGuardia()" required [readonly]="!esNuevo" />
               </c-col>
               <c-col md="3">
                 <label cLabel for="parte_tipo_dia">Clase de día</label>
@@ -74,15 +74,32 @@
                 </select>
               </c-col>
               <c-col md="3">
-                <label cLabel for="parte_codigo_salida">Código de salida</label>
+                <label cLabel for="parte_codigo_salida">Clave de salida</label>
                 <input cFormControl id="parte_codigo_salida" name="parte_codigo_salida" [(ngModel)]="parte.parte_codigo_salida" />
               </c-col>
               <c-col md="3">
-                <label cLabel for="parte_grupo_asiste">Pelotón que asiste</label>
-                <select cSelect id="parte_grupo_asiste" name="parte_grupo_asiste" [(ngModel)]="parte.parte_grupo_asiste">
-                  <option value="">—</option>
-                  <option *ngFor="let p of cat?.pelotones" [value]="p">{{ p }}</option>
-                </select>
+                <label cLabel for="parte_grupo_asiste">Grupo / pelotón de guardia</label>
+                <input cFormControl id="parte_grupo_asiste" name="parte_grupo_asiste" list="lista_pelotones" [(ngModel)]="parte.parte_grupo_asiste"
+                       (ngModelChange)="grupoCambio()" />
+                <datalist id="lista_pelotones">
+                  <option *ngIf="guardia" [value]="guardia.peloton_nombre"></option>
+                  <option *ngFor="let p of cat?.pelotones" [value]="p"></option>
+                </datalist>
+              </c-col>
+              <c-col md="12" *ngIf="guardiaConsultada">
+                <div class="small" [class.text-body-secondary]="guardia" [class.text-warning-emphasis]="!guardia" role="status">
+                  <ng-container *ngIf="guardia; else sinGuardia">
+                    <i class="fa-solid fa-people-group" aria-hidden="true"></i>
+                    Según el distributivo vigente<span *ngIf="guardia.distributivo_codigo"> ({{ guardia.distributivo_codigo }})</span>, a la hora del aviso estaba de guardia
+                    el <b>{{ guardia.peloton_nombre }}</b><span *ngIf="guardia.guardia_desde"> (desde {{ guardia.guardia_desde | date: 'dd/MM HH:mm' }}
+                    hasta {{ guardia.guardia_hasta | date: 'dd/MM HH:mm' }}, jornada {{ guardia.jornada }})</span>.
+                    <button *ngIf="guardia.personal.length && !soloLectura" cButton type="button" size="sm" color="secondary" variant="outline" class="ms-2"
+                            (click)="cargarPersonalGuardia()"><i class="fa-solid fa-user-plus"></i> Cargar personal del pelotón ({{ guardia.personal.length }})</button>
+                  </ng-container>
+                  <ng-template #sinGuardia>
+                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i> No hay un distributivo activo con pelotones de esta unidad para esa fecha: indique el pelotón a mano.
+                  </ng-template>
+                </div>
               </c-col>
             </c-row>
           </section>
@@ -111,13 +128,13 @@
               </c-col>
               <c-col md="3">
                 <label cLabel for="parte_fecha_aviso">Fecha del aviso</label>
-                <input cFormControl id="parte_fecha_aviso" name="parte_fecha_aviso" type="date" [(ngModel)]="parte.parte_fecha_aviso"
+                <input cFormControl id="parte_fecha_aviso" name="parte_fecha_aviso" type="date" [(ngModel)]="parte.parte_fecha_aviso" (ngModelChange)="consultarGuardia()"
                        [max]="parte.parte_fecha" />
                 <small class="text-body-secondary">Vacía: la del parte</small>
               </c-col>
               <c-col md="3">
                 <label cLabel for="parte_hora_aviso">Hora del aviso</label>
-                <input cFormControl id="parte_hora_aviso" name="parte_hora_aviso" type="time" [(ngModel)]="parte.parte_hora_aviso" required />
+                <input cFormControl id="parte_hora_aviso" name="parte_hora_aviso" type="time" [(ngModel)]="parte.parte_hora_aviso" (ngModelChange)="consultarGuardia()" required />
               </c-col>
               <c-col md="3">
                 <label cLabel for="parte_hora_transferencia_ecu">Transferencia del ECU (hora : min)</label>
@@ -220,7 +237,7 @@
                       </select>
                     </td>
                     <td>
-                      <ng-select [name]="'personal_id_' + i" [items]="cat?.personal ?? []" bindLabel="nombre" bindValue="personal_id"
+                      <ng-select [name]="'personal_id_' + i" [items]="personalOrdenado" bindLabel="nombre" bindValue="personal_id" groupBy="grupo"
                                  [(ngModel)]="d.fk_personal_id" placeholder="Buscar..." [searchFn]="buscarPersonal" appendTo="body" [readonly]="soloLectura"
                                  aria-label="Apellidos y nombres">
                         <ng-template ng-label-tmp let-item="item">{{ item.nombre || d.nombre }}</ng-template>
@@ -254,7 +271,13 @@
           <section class="part-section">
             <div class="section-heading">
               <div class="section-title">Recursos (vehículos)</div>
-              <button cButton type="button" color="primary" size="sm" (click)="agregarVehiculo()"><i class="fa-solid fa-plus"></i> Agregar vehículo</button>
+              <div class="d-flex align-items-center gap-3">
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" id="ver_todos_vehiculos" name="ver_todos_vehiculos" [(ngModel)]="verTodosVehiculos" />
+                  <label class="form-check-label small" for="ver_todos_vehiculos">Vehículos de otras unidades (apoyo)</label>
+                </div>
+                <button cButton type="button" color="primary" size="sm" (click)="agregarVehiculo()"><i class="fa-solid fa-plus"></i> Agregar vehículo</button>
+              </div>
             </div>
             <div class="table-responsive">
               <table class="table table-bordered align-middle detail-table vehiculos">
@@ -265,7 +288,7 @@
                 <tbody>
                   <tr *ngFor="let v of parte.vehiculos; let i = index">
                     <td class="col-vehiculo">
-                      <ng-select [name]="'vehiculo_id_' + i" [items]="cat?.vehiculos ?? []" bindValue="vehiculo_id" bindLabel="vehiculo_placa"
+                      <ng-select [name]="'vehiculo_id_' + i" [items]="vehiculosVisibles" bindValue="vehiculo_id" bindLabel="vehiculo_placa"
                                  [(ngModel)]="v.fk_vehiculo_id" (change)="vehiculoElegido(v, $event)" placeholder="Sigla o placa..."
                                  [searchFn]="buscarVehiculo" appendTo="body" [readonly]="soloLectura" aria-label="Vehículo">
                         <ng-template ng-label-tmp let-item="item">{{ etiquetaVehiculo(item) }}</ng-template>
@@ -306,76 +329,29 @@
             </p>
           </section>
 
-          <!-- TIPO DE AUXILIO -->
-          <section class="part-section">
-            <div class="section-heading">
-              <div class="section-title">Tipo de auxilio</div>
-              <button cButton type="button" color="primary" size="sm" (click)="agregarTipoAuxilio()"><i class="fa-solid fa-plus"></i> Agregar clasificación</button>
+          <!-- 5. TIPO DE AUXILIO y 6. CAUSAS (solo auxilio): casillas del formato impreso -->
+          <section class="part-section" *ngIf="!esIncendio">
+            <div class="section-title">Tipo de auxilio</div>
+            <div class="casillas" role="group" aria-label="Tipo de auxilio">
+              <div class="form-check" *ngFor="let t of tiposAuxilioFormato; let k = index">
+                <input class="form-check-input" type="checkbox" [id]="'tipo_aux_' + k" [checked]="tipoMarcado(t)" (change)="alternarTipo(t)" [disabled]="soloLectura" />
+                <label class="form-check-label" [for]="'tipo_aux_' + k">{{ t }}</label>
+              </div>
             </div>
-            <div class="table-responsive">
-              <table class="table table-bordered align-middle detail-table">
-                <thead><tr><th>Clave</th><th>Clasificación</th><th>Subclasificación y niveles</th><th>Usos y tipos</th><th>Especifique</th><th></th></tr></thead>
-                <tbody>
-                  <tr *ngFor="let t of parte.tipos_auxilio; let i = index">
-                    <td><select cSelect [name]="'auxilio_clave_' + i" [(ngModel)]="t.parte_auxilio_clave" aria-label="Clave">
-                        <option value="">—</option>
-                        <option *ngFor="let c of cat?.claves" [value]="c">{{ c }}</option>
-                      </select></td>
-                    <td><select cSelect [name]="'auxilio_clasificacion_' + i" [(ngModel)]="t.parte_auxilio_clasificacion" (ngModelChange)="auxilioCambio(t, 'clasificacion')" aria-label="Clasificación">
-                        <option value="">Seleccione...</option>
-                        <option *ngFor="let c of clasificaciones" [value]="c">{{ c }}</option>
-                      </select></td>
-                    <td><select cSelect [name]="'auxilio_sub_' + i" [(ngModel)]="t.parte_auxilio_subclasificacion" (ngModelChange)="auxilioCambio(t, 'subclasificacion')"
-                                [disabled]="soloLectura || !subclasificaciones(t.parte_auxilio_clasificacion).length" aria-label="Subclasificación">
-                        <option value="">—</option>
-                        <option *ngFor="let s of subclasificaciones(t.parte_auxilio_clasificacion)" [value]="s">{{ s }}</option>
-                      </select></td>
-                    <td><select cSelect [name]="'auxilio_uso_' + i" [(ngModel)]="t.parte_auxilio_uso_tipo"
-                                [disabled]="soloLectura || !usos(t.parte_auxilio_clasificacion, t.parte_auxilio_subclasificacion).length" aria-label="Usos y tipos">
-                        <option value="">—</option>
-                        <option *ngFor="let u of usos(t.parte_auxilio_clasificacion, t.parte_auxilio_subclasificacion)" [value]="u">{{ u }}</option>
-                      </select></td>
-                    <td><input cFormControl [name]="'auxilio_especifique_' + i" [(ngModel)]="t.parte_auxilio_especifique" aria-label="Especifique" /></td>
-                    <td><button cButton type="button" color="danger" variant="outline" size="sm" aria-label="Quitar" (click)="quitarDetalle(parte.tipos_auxilio, i)">
-                      <i class="fa-solid fa-trash"></i></button></td>
-                  </tr>
-                  <tr *ngIf="!parte.tipos_auxilio.length"><td colspan="6" class="empty-row">Sin clasificación.</td></tr>
-                </tbody>
-              </table>
-            </div>
+            <label cLabel for="parte_tipo_especifique" class="mt-2">Especifique</label>
+            <input cFormControl id="parte_tipo_especifique" name="parte_tipo_especifique" [(ngModel)]="parte.parte_tipo_especifique" placeholder="Ej.: Rescate de un can" />
           </section>
 
-          <!-- POSIBLES CAUSAS -->
-          <section class="part-section">
-            <div class="section-heading">
-              <div class="section-title">Posibles causas</div>
-              <button cButton type="button" color="primary" size="sm" (click)="agregarCausa()"><i class="fa-solid fa-plus"></i> Agregar causa</button>
+          <section class="part-section" *ngIf="!esIncendio">
+            <div class="section-title">Causas</div>
+            <div class="casillas" role="group" aria-label="Causas del auxilio">
+              <div class="form-check" *ngFor="let c of causasAuxilio; let k = index">
+                <input class="form-check-input" type="checkbox" [id]="'causa_aux_' + k" [checked]="causaMarcada(c)" (change)="alternarCausaFormato(c)" [disabled]="soloLectura" />
+                <label class="form-check-label" [for]="'causa_aux_' + k">{{ c }}</label>
+              </div>
             </div>
-            <div class="table-responsive">
-              <table class="table table-bordered align-middle detail-table">
-                <thead><tr><th>Clave</th><th>Clasificación</th><th>Posible causa</th><th>Especifique</th><th></th></tr></thead>
-                <tbody>
-                  <tr *ngFor="let c of parte.causas; let i = index">
-                    <td><select cSelect [name]="'causa_clave_' + i" [(ngModel)]="c.parte_causa_clave" aria-label="Clave">
-                        <option value="">—</option>
-                        <option *ngFor="let k of cat?.claves" [value]="k">{{ k }}</option>
-                      </select></td>
-                    <td><select cSelect [name]="'causa_clasificacion_' + i" [(ngModel)]="c.parte_causa_clasificacion" (ngModelChange)="causaCambio(c)" aria-label="Clasificación">
-                        <option value="">Seleccione...</option>
-                        <option *ngFor="let k of clasificacionesCausa" [value]="k">{{ k }}</option>
-                      </select></td>
-                    <td><select cSelect [name]="'causa_descripcion_' + i" [(ngModel)]="c.parte_causa_descripcion" aria-label="Posible causa">
-                        <option value="">Seleccione...</option>
-                        <option *ngFor="let k of causas(c.parte_causa_clasificacion)" [value]="k">{{ k }}</option>
-                      </select></td>
-                    <td><input cFormControl [name]="'causa_especifique_' + i" [(ngModel)]="c.parte_causa_especifique" aria-label="Especifique" /></td>
-                    <td><button cButton type="button" color="danger" variant="outline" size="sm" aria-label="Quitar" (click)="quitarDetalle(parte.causas, i)">
-                      <i class="fa-solid fa-trash"></i></button></td>
-                  </tr>
-                  <tr *ngIf="!parte.causas.length"><td colspan="5" class="empty-row">Sin causas registradas.</td></tr>
-                </tbody>
-              </table>
-            </div>
+            <label cLabel for="parte_causa_especifique" class="mt-2">Especifique</label>
+            <input cFormControl id="parte_causa_especifique" name="parte_causa_especifique" [(ngModel)]="parte.parte_causa_especifique" placeholder="Ej.: Pozo de agua sin protección" />
           </section>
 
           <!-- EQUIPOS, MATERIAL E INSUMOS -->
@@ -467,7 +443,7 @@
             <div class="table-responsive">
               <table class="table table-bordered align-middle detail-table">
                 <thead><tr><th>N.º hoja 002</th><th>Tipo de identificación</th><th>N.º identificación</th><th>Apellidos y nombres</th><th>Edad</th><th>Tipo edad</th>
-                  <th>Sexo</th><th>Signos / síntomas</th><th>Traslado</th><th></th></tr></thead>
+                  <th>Sexo</th><th *ngIf="esIncendio">Afectación</th><th>Signos / síntomas</th><th>Traslado</th><th></th></tr></thead>
                 <tbody>
                   <tr *ngFor="let v of parte.victimas; let i = index">
                     <td><input cFormControl [name]="'victima_hoja_' + i" [(ngModel)]="v.parte_victima_numero_hoja" aria-label="Hoja 002" /></td>
@@ -480,16 +456,21 @@
                         <option *ngFor="let t of tiposEdad" [value]="t">{{ t }}</option></select></td>
                     <td><select cSelect [name]="'victima_sexo_' + i" [(ngModel)]="v.parte_victima_sexo" aria-label="Sexo">
                         <option value="">—</option><option *ngFor="let s of sexos" [value]="s">{{ s }}</option></select></td>
+                    <td *ngIf="esIncendio"><select cSelect [name]="'victima_afectacion_' + i" [(ngModel)]="v.parte_victima_afectacion" aria-label="Afectación">
+                        <option value="">—</option><option *ngFor="let a of afectaciones" [value]="a">{{ a }}</option></select></td>
                     <td><input cFormControl [name]="'victima_signos_' + i" [(ngModel)]="v.parte_victima_signos_sintomas" aria-label="Signos y síntomas" /></td>
                     <td><select cSelect [name]="'victima_traslado_' + i" [(ngModel)]="v.parte_victima_traslado" aria-label="Traslado">
                         <option value="">—</option><option *ngFor="let t of traslados" [value]="t">{{ t }}</option></select></td>
                     <td><button cButton type="button" color="danger" variant="outline" size="sm" aria-label="Quitar" (click)="quitarDetalle(parte.victimas, i)">
                       <i class="fa-solid fa-trash"></i></button></td>
                   </tr>
-                  <tr *ngIf="!parte.victimas.length"><td colspan="10" class="empty-row">Ninguna.</td></tr>
+                  <tr *ngIf="!parte.victimas.length"><td [attr.colspan]="esIncendio ? 11 : 10" class="empty-row">Ninguna.</td></tr>
                 </tbody>
               </table>
             </div>
+            <label cLabel for="parte_traslado_especifique" class="mt-3">Traslados a: especifique</label>
+            <input cFormControl id="parte_traslado_especifique" name="parte_traslado_especifique" [(ngModel)]="parte.parte_traslado_especifique"
+                   placeholder="Casa de salud a la que se trasladó" />
             <label cLabel for="parte_observacion_victimas" class="mt-3">Observación (si realiza traslado, detallar)</label>
             <textarea cFormControl id="parte_observacion_victimas" name="parte_observacion_victimas" rows="2" [(ngModel)]="parte.parte_observacion_victimas"></textarea>
           </section>
@@ -534,15 +515,28 @@
           <section class="part-section" *ngIf="parte.parte_tipo === 'INCENDIO'">
             <div class="section-title">Datos del incendio</div>
             <c-row class="g-3">
-              <c-col md="6">
-                <label cLabel for="tipos_incendio">Tipo de incendio</label>
-                <ng-select id="tipos_incendio" name="tipos_incendio" [items]="cat?.tipos_incendio ?? []" bindLabel="descripcion" bindValue="id"
-                           [multiple]="true" [(ngModel)]="parte.tipos_incendio" [readonly]="soloLectura" placeholder="Seleccione..."></ng-select>
+              <c-col md="12">
+                <div class="fw-semibold mb-1">Tipo de incendio</div>
+                <div class="casillas casillas-4" role="group" aria-label="Tipo de incendio">
+                  <div class="form-check" *ngFor="let t of cat?.tipos_incendio ?? []">
+                    <input class="form-check-input" type="checkbox" [id]="'tipo_inc_' + t.id" [checked]="idMarcado(parte.tipos_incendio, t.id)"
+                           (change)="alternarTipoIncendio(t.id)" [disabled]="soloLectura" />
+                    <label class="form-check-label" [for]="'tipo_inc_' + t.id">{{ t.descripcion }}</label>
+                  </div>
+                </div>
+                <label cLabel for="parte_tipo_especifique_inc" class="mt-2">Especifique</label>
+                <input cFormControl id="parte_tipo_especifique_inc" name="parte_tipo_especifique" [(ngModel)]="parte.parte_tipo_especifique"
+                       placeholder="Ej.: Quema de material clase A" />
               </c-col>
-              <c-col md="6">
-                <label cLabel for="naturalezas">Naturaleza (lugar afectado)</label>
-                <ng-select id="naturalezas" name="naturalezas" [items]="cat?.naturalezas ?? []" bindLabel="descripcion" bindValue="id"
-                           [multiple]="true" [(ngModel)]="parte.naturalezas" [readonly]="soloLectura" placeholder="Seleccione..."></ng-select>
+              <c-col md="12">
+                <div class="fw-semibold mb-1">Naturaleza (lugar afectado)</div>
+                <div class="casillas casillas-4" role="group" aria-label="Naturaleza">
+                  <div class="form-check" *ngFor="let n of cat?.naturalezas ?? []">
+                    <input class="form-check-input" type="checkbox" [id]="'nat_' + n.id" [checked]="idMarcado(parte.naturalezas, n.id)"
+                           (change)="alternarNaturaleza(n.id)" [disabled]="soloLectura" />
+                    <label class="form-check-label" [for]="'nat_' + n.id">{{ n.descripcion }}</label>
+                  </div>
+                </div>
               </c-col>
               <c-col md="4">
                 <label cLabel for="parte_naturaleza_especifique">Naturaleza: especifique</label>
@@ -566,18 +560,25 @@
                 <label cLabel for="parte_area_destruida_m2">Área destruida (m²)</label>
                 <input cFormControl id="parte_area_destruida_m2" name="parte_area_destruida_m2" type="number" min="0" step="any" [(ngModel)]="parte.parte_area_destruida_m2" />
               </c-col>
-              <c-col md="4">
+              <c-col md="4" *ngIf="esForestal || parte.parte_total_superficie_quemada_m2">
                 <label cLabel for="parte_total_superficie_quemada_m2">Superficie quemada (m²)</label>
                 <input cFormControl id="parte_total_superficie_quemada_m2" name="parte_total_superficie_quemada_m2" type="number" min="0" step="any"
                        [(ngModel)]="parte.parte_total_superficie_quemada_m2" />
               </c-col>
-              <c-col md="6">
+              <c-col md="6" *ngIf="esForestal || (parte.parte_especies_predominantes && parte.parte_especies_predominantes !== 'NINGUNA')">
                 <label cLabel for="parte_especies_predominantes">Especies predominantes (forestal)</label>
                 <input cFormControl id="parte_especies_predominantes" name="parte_especies_predominantes" [(ngModel)]="parte.parte_especies_predominantes" />
               </c-col>
-              <c-col md="6">
-                <label cLabel for="parte_lugar_posible_inicio">Lugar de posible inicio</label>
-                <input cFormControl id="parte_lugar_posible_inicio" name="parte_lugar_posible_inicio" [(ngModel)]="parte.parte_lugar_posible_inicio" />
+              <c-col md="12">
+                <div class="fw-semibold mb-1">Lugar de posible inicio</div>
+                <div class="casillas" role="group" aria-label="Lugar de posible inicio">
+                  <div class="form-check" *ngFor="let l of lugaresInicio; let k = index">
+                    <input class="form-check-input" type="checkbox" [id]="'lugar_' + k" [checked]="lugarMarcado(l)" (change)="alternarLugar(l)" [disabled]="soloLectura" />
+                    <label class="form-check-label" [for]="'lugar_' + k">{{ l }}</label>
+                  </div>
+                </div>
+                <label cLabel for="parte_lugar_inicio_especifique" class="mt-2">Especifique</label>
+                <input cFormControl id="parte_lugar_inicio_especifique" name="parte_lugar_inicio_especifique" [(ngModel)]="parte.parte_lugar_inicio_especifique" />
               </c-col>
               <c-col md="3">
                 <label cLabel for="parte_causante_identificado">¿Causante identificado?</label>
@@ -594,6 +595,24 @@
                 <input cFormControl id="parte_otros_datos_causante" name="parte_otros_datos_causante" [(ngModel)]="parte.parte_otros_datos_causante" />
               </c-col>
             </c-row>
+
+            <div class="mt-4">
+              <h3 class="subsection-title mb-1">Causas del incendio</h3>
+              <p class="small text-body-secondary">
+                Puede marcar varias.
+                <span *ngIf="requiereCausa">Para finalizar el parte se necesita al menos una.</span>
+                <span *ngIf="!requiereCausa">Una falsa alarma, simulacro o inspección no necesita causa.</span>
+              </p>
+              <div class="casillas casillas-4" role="group" aria-label="Causas del incendio">
+                <div class="form-check" *ngFor="let c of causasIncendio; let k = index">
+                  <input class="form-check-input" type="checkbox" [id]="'causa_inc_' + k" [checked]="causaMarcada(c)" (change)="alternarCausaFormato(c)" [disabled]="soloLectura" />
+                  <label class="form-check-label" [for]="'causa_inc_' + k">{{ c }}</label>
+                </div>
+              </div>
+              <label cLabel for="parte_causa_especifique_inc" class="mt-2">Especifique</label>
+              <input cFormControl id="parte_causa_especifique_inc" name="parte_causa_especifique" [(ngModel)]="parte.parte_causa_especifique"
+                     placeholder="Ej.: Plástico, cartones y basura en general" />
+            </div>
           </section>
 
           <!-- DAÑOS Y OPERACIONES -->
@@ -655,6 +674,10 @@
                 <label cLabel for="parte_novedades">Novedades (personal, vehículos, equipo, material: lesiones, pérdidas o daños)</label>
                 <textarea cFormControl id="parte_novedades" name="parte_novedades" rows="3" [(ngModel)]="parte.parte_novedades"></textarea>
               </c-col>
+              <c-col xs="12">
+                <label cLabel for="parte_observaciones">Observaciones</label>
+                <textarea cFormControl id="parte_observaciones" name="parte_observaciones" rows="2" [(ngModel)]="parte.parte_observaciones"></textarea>
+              </c-col>
               <c-col md="3">
                 <label cLabel for="parte_visita_inspectores">¿Solicita visita de inspectores?</label>
                 <select cSelect id="parte_visita_inspectores" name="parte_visita_inspectores" [(ngModel)]="parte.parte_visita_inspectores">
@@ -672,17 +695,29 @@
           <section class="part-section">
             <div class="section-title">Elaboración, aprobación y entrega</div>
             <c-row class="g-3">
-              <c-col md="4">
-                <label cLabel for="parte_elaborado_por">Elaborado por (nombre y cargo)</label>
-                <input cFormControl id="parte_elaborado_por" name="parte_elaborado_por" [(ngModel)]="parte.parte_elaborado_por" />
+              <c-col md="5">
+                <label cLabel for="parte_elaborado_por">Elaborado por</label>
+                <input cFormControl id="parte_elaborado_por" name="parte_elaborado_por" [(ngModel)]="parte.parte_elaborado_por" placeholder="Rango y nombre" />
               </c-col>
-              <c-col md="4">
+              <c-col md="7">
+                <label cLabel for="parte_elaborado_cargo">Puesto</label>
+                <input cFormControl id="parte_elaborado_cargo" name="parte_elaborado_cargo" [(ngModel)]="parte.parte_elaborado_cargo" />
+              </c-col>
+              <c-col md="5">
                 <label cLabel for="parte_revisado_por">Revisado por</label>
-                <input cFormControl id="parte_revisado_por" name="parte_revisado_por" [(ngModel)]="parte.parte_revisado_por" />
+                <input cFormControl id="parte_revisado_por" name="parte_revisado_por" [(ngModel)]="parte.parte_revisado_por" placeholder="Rango y nombre" />
               </c-col>
-              <c-col md="4">
+              <c-col md="7">
+                <label cLabel for="parte_revisado_cargo">Puesto</label>
+                <input cFormControl id="parte_revisado_cargo" name="parte_revisado_cargo" [(ngModel)]="parte.parte_revisado_cargo" />
+              </c-col>
+              <c-col md="5">
                 <label cLabel for="parte_aprobado_por">Aprobado por</label>
-                <input cFormControl id="parte_aprobado_por" name="parte_aprobado_por" [(ngModel)]="parte.parte_aprobado_por" />
+                <input cFormControl id="parte_aprobado_por" name="parte_aprobado_por" [(ngModel)]="parte.parte_aprobado_por" placeholder="Rango y nombre" />
+              </c-col>
+              <c-col md="7">
+                <label cLabel for="parte_aprobado_cargo">Puesto</label>
+                <input cFormControl id="parte_aprobado_cargo" name="parte_aprobado_cargo" [(ngModel)]="parte.parte_aprobado_cargo" />
               </c-col>
               <c-col md="5">
                 <label cLabel for="parte_entregado_a">Parte entregado a (apellidos y nombres)</label>

@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonDirective, CardBodyComponent, CardComponent, CardHeaderComponent, ColComponent, FormControlDirective, FormDirective, FormFeedbackComponent, FormLabelDirective, FormSelectDirective, InputGroupComponent, InputGroupTextDirective, RowComponent } from '@coreui/angular';
 import { FormsModule, NgForm } from '@angular/forms';
 import Swal from 'sweetalert2';
-import { EstacionesModel } from '../models/estaciones.model';
+import { EstacionesModel, TIPOS_UNIDAD } from '../models/estaciones.model';
 import { EstacionesService } from '../services/estaciones.service';
 import { JornadasModel } from '../../tthh/models/jornadas.model';
 import * as L from 'leaflet';
@@ -43,6 +43,13 @@ export class EstacionesMantenimientoComponent implements OnInit, AfterViewInit, 
   private map?: L.Map;
   private marker?: L.Marker;
 
+  readonly tiposUnidad = TIPOS_UNIDAD;
+
+  /** Estaciones y grupos operativos registran partes; la escuela, la unidad de voluntarios y las áreas de apoyo no (editable) */
+  tipoCambio(): void {
+    this.estacion.estacion_atiende_partes = ['ESTACION', 'GRUPO'].includes(this.estacion.estacion_tipo);
+  }
+
   constructor(
     private estacionesService: EstacionesService,
     private route: ActivatedRoute,
@@ -77,6 +84,10 @@ export class EstacionesMantenimientoComponent implements OnInit, AfterViewInit, 
     this.estacionesService.getById(estacionId).subscribe({
       next: (data) => {
         this.estacion = data;
+        // Sin valor guardado: atienden partes las estaciones y los grupos operativos
+        if (this.estacion.estacion_atiende_partes === null || this.estacion.estacion_atiende_partes === undefined) {
+          this.tipoCambio();
+        }
         this.isLoading = false;
         this.updateMarkerFromCoordinates();
       },
