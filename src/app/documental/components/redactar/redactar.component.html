@@ -1,0 +1,111 @@
+<div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+<c-card class="mb-4" *ngIf="!cargando && catalogos as c">
+  <c-card-header style="background-color: #bf0411; color: white;">
+    <c-row class="align-items-center">
+      <c-col md="8"><strong>{{ datos.documento_id ? 'Editar borrador' : 'Nuevo documento' }}</strong>
+        <span *ngIf="formatoNumero" class="ms-2 small">Número al emitir: {{ formatoNumero }}</span></c-col>
+      <c-col md="4" class="text-md-end">
+        <a cButton routerLink="/documental/bandeja" color="light" size="sm"><i class="fa-solid fa-arrow-left"></i> Bandeja</a>
+      </c-col>
+    </c-row>
+  </c-card-header>
+  <c-card-body>
+    <c-alert color="info" *ngIf="respuestaA">
+      En respuesta a {{ respuestaA.documento.documento_numero || respuestaA.documento.documento_registro_numero }}: {{ respuestaA.documento.documento_asunto }}.
+      Al emitir esta respuesta, el documento original queda atendido.
+    </c-alert>
+    <c-alert color="danger" *ngIf="validado && errores.length">
+      <ul class="mb-0"><li *ngFor="let e of errores">{{ e }}</li></ul>
+    </c-alert>
+    <form #f="ngForm" (ngSubmit)="guardar()" novalidate>
+      <c-row class="g-3">
+        <c-col md="4">
+          <label cLabel for="tipo">Tipo de documento</label>
+          <select cSelect id="tipo" name="tipo" [(ngModel)]="datos.fk_tipo_id" required [class.is-invalid]="validado && !datos.fk_tipo_id">
+            <option [ngValue]="null">Seleccione...</option>
+            <option *ngFor="let t of c.tipos" [ngValue]="t.tipo_id">{{ t.tipo_nombre }} ({{ t.tipo_sufijo }})</option>
+          </select>
+        </c-col>
+        <c-col md="4">
+          <label cLabel for="unidad">Unidad que emite</label>
+          <ng-select id="unidad" name="unidad" [items]="c.unidades" bindValue="direccion_id" bindLabel="direccion_nombre" [(ngModel)]="datos.fk_direccion_id"
+                     (change)="unidadCambio()" placeholder="Buscar unidad...">
+            <ng-template ng-option-tmp let-u="item">{{ u.direccion_nombre }} <small class="text-body-secondary">{{ u.direccion_siglas || 'sin siglas' }}</small></ng-template>
+          </ng-select>
+          <small class="text-danger" *ngIf="unidad && !unidad.direccion_siglas">La unidad no tiene siglas: complételas en Organigrama antes de emitir.</small>
+        </c-col>
+        <c-col md="4">
+          <label cLabel for="firmante">Firma</label>
+          <ng-select id="firmante" name="firmante" [items]="c.usuarios" bindValue="usuario_id" bindLabel="usuario_nombre" [(ngModel)]="datos.fk_usuario_firmante"
+                     placeholder="Buscar usuario...">
+            <ng-template ng-option-tmp let-u="item">{{ u.usuario_nombre }}<small class="d-block text-body-secondary">{{ u.puesto_nombre }}</small></ng-template>
+          </ng-select>
+          <small class="text-body-secondary" *ngIf="tipo?.tipo_iniciales_firmante">El número llevará las iniciales de quien firma.</small>
+        </c-col>
+
+        <c-col xs="12">
+          <label cLabel class="mb-1">Destinatarios</label>
+          <div class="table-responsive">
+            <table cTable small class="align-middle mb-1">
+              <tbody>
+                <tr *ngFor="let d of datos.destinatarios; let i = index">
+                  <td class="col-tipo">
+                    <select cSelect size="sm" [name]="'dt' + i" [(ngModel)]="d.destinatario_tipo" [attr.aria-label]="'Tipo del destinatario ' + (i + 1)">
+                      <option value="PARA">Para</option><option value="COPIA">Copia</option>
+                    </select>
+                  </td>
+                  <td class="col-modo">
+                    <select cSelect size="sm" [name]="'dm' + i" [(ngModel)]="modos[i]" (ngModelChange)="modoCambio(i)" [attr.aria-label]="'Clase del destinatario ' + (i + 1)">
+                      <option value="unidad">Unidad</option><option value="usuario">Persona</option><option value="externo">Externo</option>
+                    </select>
+                  </td>
+                  <td>
+                    <ng-select *ngIf="modos[i] === 'unidad'" [name]="'du' + i" [items]="c.unidades" bindValue="direccion_id" bindLabel="direccion_nombre"
+                               [(ngModel)]="d.fk_direccion_id" placeholder="Unidad (llega a su titular)..." [attr.aria-label]="'Unidad del destinatario ' + (i + 1)">
+                      <ng-template ng-option-tmp let-u="item">{{ u.direccion_nombre }}<small class="d-block text-body-secondary">{{ u.titular_nombre || 'Sin titular con usuario' }}</small></ng-template>
+                    </ng-select>
+                    <ng-select *ngIf="modos[i] === 'usuario'" [name]="'dp' + i" [items]="c.usuarios" bindValue="usuario_id" bindLabel="usuario_nombre"
+                               [(ngModel)]="d.fk_usuario_id" placeholder="Persona..." [attr.aria-label]="'Persona destinataria ' + (i + 1)"></ng-select>
+                    <c-row *ngIf="modos[i] === 'externo'" class="g-1">
+                      <c-col md="4"><input cFormControl size="sm" [name]="'dn' + i" [(ngModel)]="d.destinatario_nombre" placeholder="Nombre (Ing. Juan Pérez)" [attr.aria-label]="'Nombre del destinatario ' + (i + 1)" /></c-col>
+                      <c-col md="4"><input cFormControl size="sm" [name]="'dc' + i" [(ngModel)]="d.destinatario_cargo" placeholder="Cargo" [attr.aria-label]="'Cargo del destinatario ' + (i + 1)" /></c-col>
+                      <c-col md="4"><input cFormControl size="sm" [name]="'de' + i" [(ngModel)]="d.destinatario_entidad" placeholder="Entidad" [attr.aria-label]="'Entidad del destinatario ' + (i + 1)" /></c-col>
+                    </c-row>
+                  </td>
+                  <td class="col-accion text-end">
+                    <button cButton type="button" color="danger" variant="ghost" size="sm" (click)="quitar(i)" [attr.aria-label]="'Quitar destinatario ' + (i + 1)">
+                      <i class="fa-solid fa-xmark"></i></button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <button cButton type="button" color="secondary" variant="outline" size="sm" class="me-1" (click)="agregar('PARA')"><i class="fa-solid fa-plus"></i> Para</button>
+          <button cButton type="button" color="secondary" variant="outline" size="sm" (click)="agregar('COPIA')"><i class="fa-solid fa-plus"></i> Copia</button>
+        </c-col>
+
+        <c-col xs="12">
+          <label cLabel for="asunto">Asunto</label>
+          <input cFormControl id="asunto" name="asunto" [(ngModel)]="datos.documento_asunto" required maxlength="500"
+                 [class.is-invalid]="validado && !datos.documento_asunto.trim()" />
+        </c-col>
+        <c-col xs="12">
+          <label cLabel for="contenido">Contenido</label>
+          <textarea cFormControl class="contenido" id="contenido" name="contenido" rows="14" [(ngModel)]="datos.documento_contenido"
+                    placeholder="Texto del documento. Separe los párrafos con una línea en blanco."></textarea>
+        </c-col>
+        <c-col xs="12">
+          <label cLabel for="anexos">Anexos</label>
+          <input cFormControl id="anexos" name="anexos" [(ngModel)]="datos.documento_anexos" placeholder="p. ej. Informe técnico (3 fojas)" />
+        </c-col>
+      </c-row>
+      <div class="mt-3 text-end">
+        <button cButton type="button" color="secondary" variant="outline" class="me-1" [disabled]="guardando" (click)="guardar('pdf')">
+          <i class="fa-solid fa-file-pdf"></i> Guardar y ver PDF</button>
+        <button cButton type="submit" color="primary" [disabled]="guardando">
+          <c-spinner size="sm" *ngIf="guardando"></c-spinner> Guardar y continuar</button>
+      </div>
+      <small class="d-block text-end text-body-secondary mt-1">Después de guardar podrá enviarlo a revisión, a firma o emitirlo.</small>
+    </form>
+  </c-card-body>
+</c-card>

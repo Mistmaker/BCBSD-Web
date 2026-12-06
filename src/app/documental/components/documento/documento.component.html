@@ -1,0 +1,120 @@
+<div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+<ng-container *ngIf="!cargando && detalle as d">
+  <c-card class="mb-3">
+    <c-card-header style="background-color: #bf0411; color: white;">
+      <c-row class="align-items-center g-2">
+        <c-col md="7">
+          <strong>{{ d.documento.tipo_nombre || 'Documento' }} {{ d.documento.documento_numero || d.documento.documento_registro_numero || '(sin número)' }}</strong>
+          <c-badge class="ms-2" [color]="estado(d.documento.documento_estado).color">{{ estado(d.documento.documento_estado).texto }}</c-badge>
+          <c-badge class="ms-1" color="warning" *ngIf="d.documento.documento_reservado"><i class="fa-solid fa-lock"></i> Reservado</c-badge>
+        </c-col>
+        <c-col md="5" class="text-md-end">
+          <a cButton routerLink="/documental/bandeja" color="light" size="sm" class="me-1"><i class="fa-solid fa-arrow-left"></i> Bandeja</a>
+          <button cButton type="button" color="light" size="sm" class="me-1" *ngIf="d.documento.documento_origen === 'INTERNO'" (click)="verPdf()">
+            <i class="fa-solid fa-file-pdf"></i> PDF
+          </button>
+          <button cButton type="button" color="light" size="sm" *ngIf="d.documento.tiene_escaneado" (click)="verPdf(true)">
+            <i class="fa-solid fa-file-pdf"></i> Escaneado
+          </button>
+        </c-col>
+      </c-row>
+    </c-card-header>
+    <c-card-body>
+      <c-alert color="danger" *ngIf="d.documento.documento_estado === 'ANULADO'">Anulado: {{ d.documento.documento_anulado_motivo }}</c-alert>
+      <c-alert color="info" *ngIf="d.pendiente === 'REVISION' && d.documento.documento_estado === 'EN_REVISION'">
+        Este documento espera su revisión: apruébelo para enviarlo a firma o devuélvalo con sus observaciones.
+      </c-alert>
+
+      <div class="d-flex flex-wrap gap-2 mb-3" *ngIf="botones.length" role="group" aria-label="Acciones del documento">
+        <button cButton type="button" *ngFor="let a of botones" [color]="acciones[a].color" [variant]="a === 'editar' ? 'outline' : undefined" size="sm"
+                [disabled]="enviando" (click)="elegir(a)">
+          <i class="fa-solid" [ngClass]="acciones[a].icono"></i> {{ acciones[a].texto }}
+        </button>
+      </div>
+
+      <c-card class="mb-3 border-primary" *ngIf="accionActual as a">
+        <c-card-body>
+          <h6>{{ acciones[a].texto }}</h6>
+          <c-row class="g-2">
+            <c-col md="6" *ngIf="acciones[a].usuario">
+              <label cLabel for="destino">{{ a === 'enviar_revision' ? 'Quién revisa' : a === 'reasignar' ? 'Reasignar a' : 'Informar a' }}</label>
+              <ng-select id="destino" name="destino" [items]="usuariosDestino" bindValue="usuario_id" bindLabel="usuario_nombre" [(ngModel)]="usuarioDestino"
+                         placeholder="Buscar usuario..." required>
+                <ng-template ng-option-tmp let-u="item">{{ u.usuario_nombre }}<small class="d-block text-body-secondary">{{ u.puesto_nombre }} {{ u.direccion_nombre ? '· ' + u.direccion_nombre : '' }}</small></ng-template>
+              </ng-select>
+            </c-col>
+            <c-col [md]="acciones[a].usuario ? 6 : 12">
+              <label cLabel for="comentario">{{ a === 'devolver' ? 'Observaciones para corregir' : a === 'anular' ? 'Motivo de la anulación' : 'Comentario' }}</label>
+              <textarea cFormControl id="comentario" name="comentario" rows="2" [(ngModel)]="comentario" [required]="acciones[a].comentario === 'obligatorio'"
+                        [placeholder]="a === 'reasignar' ? 'Disposición: p. ej. Atender y preparar respuesta' : ''"></textarea>
+            </c-col>
+          </c-row>
+          <div class="mt-2 text-end">
+            <button cButton type="button" color="secondary" variant="ghost" size="sm" class="me-1" (click)="cancelar()">Cancelar</button>
+            <button cButton type="button" [color]="acciones[a].color" size="sm" [disabled]="faltaDato || enviando" (click)="confirmarAccion()">
+              <c-spinner size="sm" *ngIf="enviando"></c-spinner> {{ acciones[a].texto }}
+            </button>
+          </div>
+        </c-card-body>
+      </c-card>
+
+      <table class="table table-sm datos mb-3">
+        <tbody>
+          <ng-container *ngIf="d.documento.documento_origen === 'EXTERNO'; else interno">
+            <tr><th scope="row">Remitente</th><td>{{ d.documento.documento_remitente }}<span *ngIf="d.documento.documento_remitente_cargo">, {{ d.documento.documento_remitente_cargo }}</span>
+              — {{ d.documento.documento_remitente_entidad }}</td></tr>
+            <tr><th scope="row">Documento</th><td>{{ d.documento.documento_numero_externo || 'Sin número' }} · emitido {{ (d.documento.documento_fecha | date: 'dd/MM/yyyy') || '—' }}</td></tr>
+            <tr><th scope="row">Recibido</th><td>{{ d.documento.documento_fecha_recepcion | date: 'dd/MM/yyyy HH:mm' }} · registro {{ d.documento.documento_registro_numero }}
+              <span *ngIf="d.documento.creador_nombre"> por {{ d.documento.creador_nombre }}</span></td></tr>
+            <tr *ngIf="d.documento.documento_remitente_direccion || d.documento.documento_remitente_correo"><th scope="row">Contacto</th>
+              <td>{{ d.documento.documento_remitente_direccion }} {{ d.documento.documento_remitente_correo }}</td></tr>
+          </ng-container>
+          <ng-template #interno>
+            <tr><th scope="row">De</th><td>{{ d.documento.documento_firmante_nombre || d.documento.firmante_actual_nombre || '—' }}
+              <small class="text-body-secondary">{{ d.documento.documento_firmante_cargo || d.documento.firmante_actual_cargo }}</small>
+              <span *ngIf="d.documento.direccion_nombre"> · {{ d.documento.direccion_nombre }}</span></td></tr>
+            <tr><th scope="row">Fecha</th><td>{{ (d.documento.documento_fecha | date: 'dd/MM/yyyy') || 'Sin emitir' }}
+              <span class="text-body-secondary" *ngIf="d.documento.creador_nombre">· elaborado por {{ d.documento.creador_nombre }}</span></td></tr>
+          </ng-template>
+          <tr><th scope="row">Para</th><td>
+            <div *ngFor="let x of d.destinatarios">
+              <c-badge color="secondary" class="me-1" *ngIf="x.destinatario_tipo === 'COPIA'">Copia</c-badge>
+              {{ x.nombre_mostrar || x.direccion_nombre }} <small class="text-body-secondary">{{ x.cargo_mostrar }} {{ x.destinatario_entidad ? '· ' + x.destinatario_entidad : '' }}</small>
+            </div>
+          </td></tr>
+          <tr><th scope="row">Asunto</th><td><strong>{{ d.documento.documento_asunto }}</strong></td></tr>
+          <tr *ngIf="d.documento.respuesta_a_numero"><th scope="row">En respuesta a</th>
+            <td><a [routerLink]="['/documental/documento', d.documento.fk_documento_respuesta_id]">{{ d.documento.respuesta_a_numero }}</a> {{ d.documento.respuesta_a_asunto }}</td></tr>
+          <tr *ngIf="d.documento.documento_anexos || d.documento.documento_fojas"><th scope="row">Anexos</th>
+            <td>{{ d.documento.documento_anexos }} <span *ngIf="d.documento.documento_fojas">({{ d.documento.documento_fojas }} fojas)</span></td></tr>
+        </tbody>
+      </table>
+      <div class="contenido border rounded p-3 mb-3" *ngIf="d.documento.documento_contenido">{{ d.documento.documento_contenido }}</div>
+    </c-card-body>
+  </c-card>
+
+  <c-card class="mb-4">
+    <c-card-header><strong>Hoja de ruta</strong></c-card-header>
+    <c-card-body>
+      <div class="table-responsive">
+        <table cTable small class="align-middle mb-0">
+          <thead><tr><th>Fecha</th><th>Acción</th><th>Quién</th><th>Para</th><th>Comentario</th><th>Estado</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let r of d.recorrido">
+              <td class="text-nowrap">{{ r.recorrido_fecha | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ textoAccion(r.recorrido_accion) }}</td>
+              <td>{{ r.origen_nombre }}<small class="d-block text-body-secondary">{{ r.origen_cargo }}</small></td>
+              <td>{{ r.destino_nombre }}<small class="d-block text-body-secondary">{{ r.destino_cargo || r.destino_unidad }}</small></td>
+              <td>{{ r.recorrido_comentario }}</td>
+              <td class="text-nowrap">
+                <c-badge *ngIf="r.recorrido_estado === 'PENDIENTE'" [color]="r.recorrido_leido ? 'warning' : 'danger'">{{ r.recorrido_leido ? 'Leído, pendiente' : 'Sin leer' }}</c-badge>
+                <c-badge *ngIf="r.recorrido_estado === 'ATENDIDO'" color="success">Atendido</c-badge>
+                <c-badge *ngIf="r.recorrido_estado === 'ARCHIVADO'" color="secondary">Archivado</c-badge>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </c-card-body>
+  </c-card>
+</ng-container>

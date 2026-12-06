@@ -1,0 +1,109 @@
+<div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+<ng-container *ngIf="!cargando && numeracion as n">
+  <c-card class="mb-3">
+    <c-card-header style="background-color: #bf0411; color: white;">
+      <c-row class="align-items-center">
+        <c-col md="8"><strong>Tipos de documento</strong>
+          <span class="small ms-2">Formato: {{ n.siglas_institucion }}-UNIDAD-AÑO-{{ '#'.repeat(n.digitos) }}-SUFIJO (crece a 4 dígitos al pasar de 999)</span></c-col>
+        <c-col md="4" class="text-md-end">
+          <button cButton type="button" color="light" size="sm" *ngIf="puedeConfigurar" (click)="nuevo()"><i class="fa-solid fa-plus"></i> Nuevo tipo</button>
+        </c-col>
+      </c-row>
+    </c-card-header>
+    <c-card-body>
+      <div class="table-responsive">
+        <table cTable small class="align-middle">
+          <thead><tr><th>Orden</th><th>Tipo</th><th>Sufijo</th><th>Iniciales del firmante</th><th>Externo</th><th>Ejemplo</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngIf="editando as e">
+              <td style="width: 5rem;"><input cFormControl type="number" size="sm" name="orden" [(ngModel)]="e.tipo_orden" aria-label="Orden" /></td>
+              <td><input cFormControl size="sm" name="nombre" [(ngModel)]="e.tipo_nombre" required aria-label="Nombre del tipo" /></td>
+              <td style="width: 6rem;"><input cFormControl size="sm" name="sufijo" [(ngModel)]="e.tipo_sufijo" required maxlength="4" aria-label="Sufijo" /></td>
+              <td><input cFormCheckInput type="checkbox" name="ini" [(ngModel)]="e.tipo_iniciales_firmante" aria-label="Lleva las iniciales del firmante" /></td>
+              <td><input cFormCheckInput type="checkbox" name="ext" [(ngModel)]="e.tipo_externo" aria-label="Se dirige fuera de la institución" /></td>
+              <td class="small text-nowrap">{{ ejemplo(e) }}</td>
+              <td><select cSelect size="sm" name="estado" [(ngModel)]="e.tipo_estado" aria-label="Estado"><option>ACTIVO</option><option>INACTIVO</option></select></td>
+              <td class="text-end text-nowrap">
+                <button cButton type="button" color="primary" size="sm" class="me-1" (click)="guardarTipo()" aria-label="Guardar tipo"><i class="fa-solid fa-check"></i></button>
+                <button cButton type="button" color="secondary" variant="ghost" size="sm" (click)="editando = null" aria-label="Cancelar"><i class="fa-solid fa-xmark"></i></button>
+              </td>
+            </tr>
+            <tr *ngFor="let t of n.tipos" [hidden]="editando?.tipo_id === t.tipo_id">
+              <td>{{ t.tipo_orden }}</td>
+              <td>{{ t.tipo_nombre }}</td>
+              <td><strong>{{ t.tipo_sufijo }}</strong></td>
+              <td>{{ t.tipo_iniciales_firmante ? 'Sí' : 'No' }}</td>
+              <td>{{ t.tipo_externo ? 'Sí' : 'No' }}</td>
+              <td class="small text-nowrap">{{ ejemplo(t) }}</td>
+              <td><c-badge [color]="t.tipo_estado === 'ACTIVO' ? 'success' : 'secondary'">{{ t.tipo_estado }}</c-badge></td>
+              <td class="text-end">
+                <button cButton type="button" color="secondary" variant="outline" size="sm" *ngIf="puedeConfigurar" (click)="editar(t)"
+                        [attr.aria-label]="'Editar ' + t.tipo_nombre"><i class="fa-solid fa-pen"></i></button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </c-card-body>
+  </c-card>
+
+  <c-card class="mb-4">
+    <c-card-header>
+      <c-row class="align-items-center">
+        <c-col md="8"><strong>Numeración por unidad</strong>
+          <small class="d-block text-body-secondary">Si ya venían numerando (p. ej. memorando 4800), registre aquí el último número usado: el sistema continúa desde el siguiente.</small></c-col>
+        <c-col md="4" class="text-md-end">
+          <select cSelect size="sm" name="anio" [(ngModel)]="anio" (ngModelChange)="cargar()" aria-label="Año" style="max-width: 7rem; display: inline-block;">
+            <option *ngFor="let a of anios" [ngValue]="a">{{ a }}</option>
+          </select>
+        </c-col>
+      </c-row>
+    </c-card-header>
+    <c-card-body>
+      <form class="row g-2 align-items-end mb-3" *ngIf="puedeConfigurar" (ngSubmit)="guardarSecuencia()">
+        <c-col md="4">
+          <label cLabel for="su">Unidad</label>
+          <select cSelect id="su" name="su" [(ngModel)]="secuencia.fk_direccion_id" required>
+            <option [ngValue]="null">Seleccione...</option>
+            <option *ngFor="let u of unidades" [ngValue]="u.direccion_id" [disabled]="!u.direccion_siglas">{{ u.direccion_nombre }} {{ u.direccion_siglas ? '(' + u.direccion_siglas + ')' : '(sin siglas)' }}</option>
+          </select>
+        </c-col>
+        <c-col md="3">
+          <label cLabel for="st">Tipo</label>
+          <select cSelect id="st" name="st" [(ngModel)]="secuencia.fk_tipo_id" required>
+            <option [ngValue]="null">Seleccione...</option>
+            <option *ngFor="let t of n.tipos" [ngValue]="t.tipo_id">{{ t.tipo_nombre }}</option>
+          </select>
+        </c-col>
+        <c-col md="2">
+          <label cLabel for="sn">Último número usado</label>
+          <input cFormControl type="number" min="0" step="1" id="sn" name="sn" [(ngModel)]="secuencia.secuencia_ultimo" required />
+        </c-col>
+        <c-col md="3">
+          <button cButton type="submit" color="primary" class="w-100">Guardar</button>
+        </c-col>
+        <c-col xs="12" *ngIf="siguiente"><small class="text-body-secondary">El siguiente documento será: <strong>{{ siguiente }}</strong></small></c-col>
+      </form>
+      <div class="table-responsive">
+        <table cTable small class="align-middle mb-0">
+          <thead><tr><th>Unidad</th><th>Tipo</th><th class="text-end">Último número</th><th class="text-end">Mayor emitido en el sistema</th><th>Siguiente</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngIf="!n.secuencias.length"><td colspan="6" class="text-center text-body-secondary">Aún no se ha emitido ni configurado ningún número en {{ anio }}</td></tr>
+            <tr *ngFor="let s of n.secuencias">
+              <td>{{ s.direccion_nombre }} <small class="text-body-secondary">{{ s.direccion_siglas }}</small></td>
+              <td>{{ s.tipo_nombre }}</td>
+              <td class="text-end">{{ s.secuencia_ultimo }}</td>
+              <td class="text-end">{{ s.maximo_emitido ?? '—' }}</td>
+              <td class="text-nowrap small">{{ s.siguiente }}</td>
+              <td class="text-end">
+                <button cButton type="button" color="secondary" variant="outline" size="sm" *ngIf="puedeConfigurar"
+                        (click)="editarSecuencia(s.fk_direccion_id, s.fk_tipo_id, s.secuencia_ultimo)" [attr.aria-label]="'Cambiar el último número de ' + s.tipo_nombre">
+                  <i class="fa-solid fa-pen"></i></button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </c-card-body>
+  </c-card>
+</ng-container>

@@ -1,0 +1,142 @@
+<c-card class="mb-3" *ngIf="auth.tienePermiso('DOC_VENTANILLA_REGISTRAR')">
+  <c-card-header style="background-color: #bf0411; color: white;">
+    <c-row class="align-items-center">
+      <c-col md="8"><strong>Ventanilla - Registro de correspondencia recibida</strong></c-col>
+      <c-col md="4" class="text-md-end">
+        <button cButton type="button" color="light" size="sm" (click)="mostrarFormulario = !mostrarFormulario" [attr.aria-expanded]="mostrarFormulario">
+          <i class="fa-solid" [class.fa-plus]="!mostrarFormulario" [class.fa-xmark]="mostrarFormulario"></i> {{ mostrarFormulario ? 'Cerrar' : 'Registrar documento' }}
+        </button>
+      </c-col>
+    </c-row>
+  </c-card-header>
+  <c-card-body *ngIf="mostrarFormulario">
+    <c-alert color="danger" *ngIf="validado && errores.length"><ul class="mb-0"><li *ngFor="let e of errores">{{ e }}</li></ul></c-alert>
+    <form (ngSubmit)="registrar()" novalidate>
+      <c-row class="g-3">
+        <c-col md="4">
+          <label cLabel for="remitente">Remitente</label>
+          <input cFormControl id="remitente" name="remitente" [(ngModel)]="datos.documento_remitente" required
+                 [class.is-invalid]="validado && !datos.documento_remitente.trim()" />
+        </c-col>
+        <c-col md="4">
+          <label cLabel for="cargo">Cargo</label>
+          <input cFormControl id="cargo" name="cargo" [(ngModel)]="datos.documento_remitente_cargo" />
+        </c-col>
+        <c-col md="4">
+          <label cLabel for="entidad">Entidad u organización</label>
+          <input cFormControl id="entidad" name="entidad" [(ngModel)]="datos.documento_remitente_entidad" required placeholder="o Particular"
+                 [class.is-invalid]="validado && !datos.documento_remitente_entidad.trim()" />
+        </c-col>
+        <c-col md="3">
+          <label cLabel for="numext">Número del oficio</label>
+          <input cFormControl id="numext" name="numext" [(ngModel)]="datos.documento_numero_externo" />
+        </c-col>
+        <c-col md="3">
+          <label cLabel for="fecha">Fecha de emisión</label>
+          <input cFormControl type="date" id="fecha" name="fecha" [(ngModel)]="datos.documento_fecha" />
+        </c-col>
+        <c-col md="3">
+          <label cLabel for="recepcion">Fecha y hora de recepción</label>
+          <input cFormControl type="datetime-local" id="recepcion" name="recepcion" [(ngModel)]="datos.documento_fecha_recepcion" required />
+        </c-col>
+        <c-col md="3">
+          <label cLabel for="tipo">Tipo</label>
+          <select cSelect id="tipo" name="tipo" [(ngModel)]="datos.fk_tipo_id">
+            <option [ngValue]="null">Sin especificar</option>
+            <option *ngFor="let t of catalogos?.tipos" [ngValue]="t.tipo_id">{{ t.tipo_nombre }}</option>
+          </select>
+        </c-col>
+        <c-col md="12">
+          <c-form-check>
+            <input cFormCheckInput type="checkbox" id="reservado" name="reservado" [(ngModel)]="datos.documento_reservado" />
+            <label cFormCheckLabel for="reservado">Personal, confidencial o reservado (se registra sin abrir y va directo al destinatario; art. 26.3)</label>
+          </c-form-check>
+        </c-col>
+        <c-col md="12">
+          <label cLabel for="asunto">Asunto</label>
+          <input cFormControl id="asunto" name="asunto" [(ngModel)]="datos.documento_asunto" [required]="!datos.documento_reservado"
+                 [class.is-invalid]="validado && !datos.documento_reservado && !datos.documento_asunto.trim()" />
+        </c-col>
+        <c-col md="8">
+          <label cLabel for="anexos">Anexos</label>
+          <input cFormControl id="anexos" name="anexos" [(ngModel)]="datos.documento_anexos" />
+        </c-col>
+        <c-col md="4">
+          <label cLabel for="fojas">Fojas</label>
+          <input cFormControl type="number" min="0" step="1" id="fojas" name="fojas" [(ngModel)]="datos.documento_fojas" />
+        </c-col>
+        <c-col md="8">
+          <label cLabel for="direccion">Dirección del remitente</label>
+          <input cFormControl id="direccion" name="direccion" [(ngModel)]="datos.documento_remitente_direccion" />
+        </c-col>
+        <c-col md="4">
+          <label cLabel for="correo">Correo electrónico</label>
+          <input cFormControl type="email" id="correo" name="correo" [(ngModel)]="datos.documento_remitente_correo" />
+        </c-col>
+        <c-col md="6">
+          <label cLabel for="destino">Enviar a la unidad</label>
+          <ng-select id="destino" name="destino" [items]="catalogos?.unidades ?? []" bindValue="direccion_id" bindLabel="direccion_nombre"
+                     [(ngModel)]="datos.destino_direccion_id" placeholder="Unidad (por defecto, Jefatura)">
+            <ng-template ng-option-tmp let-u="item">{{ u.direccion_nombre }}<small class="d-block text-body-secondary">{{ u.titular_nombre || 'Sin titular con usuario' }}</small></ng-template>
+          </ng-select>
+        </c-col>
+        <c-col md="6" *ngIf="datos.documento_reservado">
+          <label cLabel for="persona">O directamente a la persona</label>
+          <ng-select id="persona" name="persona" [items]="catalogos?.usuarios ?? []" bindValue="usuario_id" bindLabel="usuario_nombre"
+                     [(ngModel)]="datos.destino_usuario_id" placeholder="Destinatario del sobre reservado"></ng-select>
+        </c-col>
+        <c-col md="12">
+          <label cLabel for="archivo">Documento escaneado (PDF)</label>
+          <input cFormControl type="file" id="archivo" name="archivo" accept="application/pdf" (change)="archivoElegido($event)"
+                 [required]="!datos.documento_reservado" [class.is-invalid]="validado && !archivo && !datos.documento_reservado" />
+        </c-col>
+      </c-row>
+      <div class="mt-3 text-end">
+        <button cButton type="submit" color="primary" [disabled]="guardando"><c-spinner size="sm" *ngIf="guardando"></c-spinner> Registrar y enviar</button>
+      </div>
+    </form>
+  </c-card-body>
+</c-card>
+
+<c-card class="mb-4">
+  <c-card-header>
+    <c-row class="align-items-center g-2">
+      <c-col md="5"><strong>Documentos recibidos</strong></c-col>
+      <c-col md="7">
+        <form class="d-flex gap-2" (ngSubmit)="cargar()">
+          <input cFormControl name="buscar" [(ngModel)]="buscar" placeholder="Registro, remitente, entidad, número o asunto..." aria-label="Buscar en ventanilla" />
+          <select cSelect name="anio" [(ngModel)]="anio" (ngModelChange)="cargar()" aria-label="Año" style="max-width: 7rem;">
+            <option *ngFor="let a of anios" [ngValue]="a">{{ a }}</option>
+          </select>
+          <button cButton type="submit" color="secondary" variant="outline" aria-label="Buscar"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </form>
+      </c-col>
+    </c-row>
+  </c-card-header>
+  <c-card-body>
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+    <div class="table-responsive" *ngIf="!cargando">
+      <table cTable hover small class="align-middle">
+        <thead><tr><th>Registro</th><th>Recibido</th><th>Remitente</th><th>Asunto</th><th>Lo tiene</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngIf="!registros.length"><td colspan="7" class="text-center text-body-secondary">No hay documentos registrados</td></tr>
+          <tr *ngFor="let r of registros">
+            <td class="text-nowrap"><strong>{{ r.documento_registro_numero }}</strong><small class="d-block text-body-secondary">{{ r.documento_numero_externo }}</small></td>
+            <td class="text-nowrap">{{ r.documento_fecha_recepcion | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ r.documento_remitente }}<small class="d-block text-body-secondary">{{ r.documento_remitente_entidad }}</small></td>
+            <td><i class="fa-solid fa-lock text-warning me-1" *ngIf="r.documento_reservado" aria-label="Reservado"></i>{{ r.documento_asunto }}
+              <small class="d-block text-body-secondary" *ngIf="r.documento_fojas">{{ r.documento_fojas }} fojas</small></td>
+            <td>{{ r.pendiente_de || '—' }}</td>
+            <td><c-badge [color]="estado(r.documento_estado).color">{{ estado(r.documento_estado).texto }}</c-badge></td>
+            <td class="text-end text-nowrap">
+              <button cButton type="button" color="secondary" variant="outline" size="sm" class="me-1" *ngIf="r.tiene_escaneado && !r.documento_reservado"
+                      (click)="escaneado(r)" [attr.aria-label]="'Escaneado de ' + r.documento_registro_numero"><i class="fa-solid fa-file-pdf"></i></button>
+              <button cButton type="button" color="secondary" variant="outline" size="sm" *ngIf="!r.documento_reservado" (click)="ver(r)"
+                      [attr.aria-label]="'Abrir ' + r.documento_registro_numero"><i class="fa-solid fa-eye"></i></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>

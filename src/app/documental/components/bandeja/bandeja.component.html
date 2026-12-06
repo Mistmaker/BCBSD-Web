@@ -1,0 +1,81 @@
+<c-row>
+  <c-col lg="3" class="mb-3">
+    <c-card>
+      <c-card-header style="background-color: #bf0411; color: white;"><strong>Gestión documental</strong></c-card-header>
+      <c-card-body class="p-2">
+        <a cButton routerLink="/documental/redactar/nuevo" *ngIf="auth.tienePermiso('DOC_REDACTAR')" color="primary" class="w-100 mb-2">
+          <i class="fa-solid fa-plus"></i> Nuevo documento
+        </a>
+        <nav aria-label="Bandejas">
+          <ul class="list-unstyled mb-0">
+            <li *ngFor="let b of bandejas">
+              <button type="button" class="btn w-100 text-start d-flex align-items-center bandeja-item" [class.btn-light]="b.clave !== bandeja"
+                      [class.btn-secondary]="b.clave === bandeja" [attr.aria-current]="b.clave === bandeja ? 'page' : null" (click)="elegir(b.clave)">
+                <i class="fa-solid me-2" [ngClass]="b.icono" aria-hidden="true"></i>
+                <span class="flex-grow-1">{{ b.texto }}</span>
+                <c-badge *ngIf="b.contador && contadores && contadores[b.contador]" [color]="b.clave === 'recibidos' && contadores.sin_leer ? 'danger' : 'secondary'"
+                         [attr.aria-label]="contadores[b.contador] + ' documentos'">
+                  {{ contadores[b.contador] }}
+                </c-badge>
+              </button>
+            </li>
+          </ul>
+        </nav>
+        <a cButton routerLink="/documental/ventanilla" *ngIf="auth.tienePermiso('DOC_VENTANILLA')" color="secondary" variant="outline" class="w-100 mt-2">
+          <i class="fa-solid fa-inbox"></i> Ventanilla
+        </a>
+      </c-card-body>
+    </c-card>
+  </c-col>
+  <c-col lg="9">
+    <c-card class="mb-4">
+      <c-card-header>
+        <c-row class="align-items-center g-2">
+          <c-col md="5"><strong>{{ titulo }}</strong>
+            <small class="text-body-secondary ms-2" *ngIf="bandeja === 'recibidos' && contadores?.sin_leer">{{ contadores?.sin_leer }} sin leer</small>
+          </c-col>
+          <c-col md="7">
+            <form class="d-flex gap-2" (ngSubmit)="cargar()">
+              <input cFormControl name="buscar" [(ngModel)]="buscar" placeholder="Buscar por número, asunto o remitente..." aria-label="Buscar documentos" />
+              <button cButton type="submit" color="secondary" variant="outline" aria-label="Buscar"><i class="fa-solid fa-magnifying-glass"></i></button>
+            </form>
+          </c-col>
+        </c-row>
+      </c-card-header>
+      <c-card-body>
+        <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+        <div class="table-responsive" *ngIf="!cargando">
+          <table cTable hover small class="align-middle">
+            <thead>
+              <tr><th>Número</th><th>Asunto</th><th>{{ bandeja === 'enviados' || bandeja === 'borradores' ? 'Para' : 'De' }}</th>
+                <th>{{ bandeja === 'recibidos' || bandeja === 'archivados' || bandeja === 'revision' ? 'Recibido' : 'Fecha' }}</th><th>Estado</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="!documentos.length"><td colspan="5" class="text-center text-body-secondary">No hay documentos en esta bandeja</td></tr>
+              <tr *ngFor="let d of documentos" class="fila" [class.no-leido]="d.leido === false" (click)="abrir(d)" (keydown.enter)="abrir(d)" tabindex="0"
+                  [attr.aria-label]="'Abrir ' + (d.documento_numero || d.documento_registro_numero || 'borrador') + ': ' + d.documento_asunto">
+                <td class="text-nowrap">
+                  <i class="fa-solid fa-circle text-danger me-1" style="font-size: .5rem;" *ngIf="d.leido === false" aria-label="Sin leer"></i>
+                  {{ d.documento_numero || d.documento_registro_numero || 'S/N' }}
+                  <small class="d-block text-body-secondary">{{ d.tipo_nombre }}</small>
+                </td>
+                <td>
+                  <i class="fa-solid fa-lock me-1 text-warning" *ngIf="d.documento_reservado" aria-label="Reservado"></i>{{ d.documento_asunto }}
+                  <small class="d-block text-body-secondary" *ngIf="d.recorrido_accion && d.recorrido_accion !== 'ENVIADO'">
+                    {{ textoAccion(d.recorrido_accion) }} {{ d.enviado_por ? 'por ' + d.enviado_por : '' }}<span *ngIf="d.recorrido_comentario">: «{{ d.recorrido_comentario }}»</span>
+                  </small>
+                </td>
+                <td>
+                  <ng-container *ngIf="bandeja === 'enviados' || bandeja === 'borradores'; else de">{{ d.para || '—' }}</ng-container>
+                  <ng-template #de>{{ d.remitente }}<small class="d-block text-body-secondary">{{ d.remitente_unidad }}</small></ng-template>
+                </td>
+                <td class="text-nowrap">{{ (d.recorrido_fecha || d.documento_fecha || d.documento_registro) | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td><c-badge [color]="estado(d.documento_estado).color">{{ estado(d.documento_estado).texto }}</c-badge></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </c-card-body>
+    </c-card>
+  </c-col>
+</c-row>
