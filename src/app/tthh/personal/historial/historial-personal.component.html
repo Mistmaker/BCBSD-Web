@@ -1,0 +1,303 @@
+<div class="text-center py-4" *ngIf="cargando && !datos"><c-spinner size="sm"></c-spinner> Cargando...</div>
+
+<ng-container *ngIf="datos as d">
+  <c-card class="mb-4">
+    <c-card-header style="background-color: #bf0411; color: white;">
+      <c-row class="align-items-center">
+        <c-col md="8">
+          <strong>Talento Humano - {{ d.personal.persona_apellidos }} {{ d.personal.persona_nombres }}</strong>
+          <span class="ms-2 small">C.I. {{ d.personal.persona_doc_identidad }}</span>
+        </c-col>
+        <c-col md="4" class="text-md-end">
+          <a cButton routerLink="/tthh/personal" color="light" size="sm" variant="outline"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Panel</a>
+        </c-col>
+      </c-row>
+    </c-card-header>
+    <c-card-body>
+      <c-row class="g-3">
+        <c-col md="6">
+          <div class="small text-body-secondary">Puesto en funciones</div>
+          <ng-container *ngIf="vigentes.length; else sinPuesto">
+            <div *ngFor="let a of vigentes"><strong>{{ a.puesto_nombre }}</strong>&nbsp;<small class="text-body-secondary">{{ a.puesto_modalidad }}</small>
+              <small *ngIf="a.personal_fecha_ingreso" class="text-body-secondary"> · desde {{ a.personal_fecha_ingreso | date: 'dd/MM/yyyy' }}</small></div>
+            <small *ngIf="vigentes.length > 1" class="text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              Tiene {{ vigentes.length }} puestos EN FUNCIONES; en los selects aparece el de ingreso más reciente.</small>
+          </ng-container>
+          <ng-template #sinPuesto><c-badge color="dark">{{ d.personal.personal_estado === 'EN FUNCIONES' ? 'SIN PUESTO EN FUNCIONES' : d.personal.personal_estado }}</c-badge></ng-template>
+        </c-col>
+        <c-col md="6">
+          <div class="small text-body-secondary">Contrato actual</div>
+          <c-badge [color]="colorSituacion(d.personal.contrato_situacion)" [textColor]="d.personal.contrato_situacion === 'POR VENCER' ? 'dark' : 'white'">
+            {{ d.personal.contrato_situacion }}
+          </c-badge>
+          <small *ngIf="d.personal.contrato_situacion === 'VENCIDO' && vigentes.length" class="d-block text-body-secondary mt-1">
+            Sigue EN FUNCIONES: registre la renovación si continúa trabajando.
+          </small>
+        </c-col>
+      </c-row>
+    </c-card-body>
+  </c-card>
+
+  <!-- Contratos -->
+  <c-card class="mb-4">
+    <c-card-header>
+      <c-row class="align-items-center">
+        <c-col md="6"><strong><i class="fa-solid fa-file-signature" aria-hidden="true"></i> Contratos y nombramientos</strong></c-col>
+        <c-col md="6" class="text-md-end">
+          <button *ngIf="anulados" cButton type="button" color="secondary" variant="ghost" size="sm" (click)="verAnulados = !verAnulados" [attr.aria-pressed]="verAnulados">
+            {{ verAnulados ? 'Ocultar' : 'Ver' }} anulados ({{ anulados }})
+          </button>
+          <button *ngIf="puedeContratos" cButton type="button" color="primary" size="sm" (click)="nuevo()"><i class="fa-solid fa-plus" aria-hidden="true"></i> Registrar contrato</button>
+        </c-col>
+      </c-row>
+    </c-card-header>
+    <c-card-body>
+      <div class="table-responsive">
+        <table cTable small hover class="align-middle">
+          <thead><tr><th>Tipo</th><th>Puesto</th><th>Vigencia</th><th>Situación</th><th>Base legal / N.º</th><th>PDF</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngIf="!contratos.length"><td colspan="7" class="text-center text-body-secondary">No hay contratos registrados</td></tr>
+            <tr *ngFor="let c of contratos" [class.text-decoration-line-through]="c.contrato_estado === 'ANULADO'" [class.opacity-75]="c.contrato_estado === 'ANULADO'">
+              <td>
+                {{ c.contrato_tipo }} <small *ngIf="c.contrato_regimen" class="text-body-secondary">({{ c.contrato_regimen }})</small>
+                <small *ngIf="renovacion(c)" class="d-block text-body-secondary"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Renovación n.º {{ renovacion(c) }}</small>
+                <small *ngIf="c.contrato_origen === 'IMPORTADO'" class="d-block text-body-secondary" [title]="c.contrato_observacion || ''">
+                  Del sistema anterior<ng-container *ngIf="c.contrato_actualizado"> (corregido)</ng-container></small>
+              </td>
+              <td>{{ c.puesto_nombre }}</td>
+              <td class="text-nowrap">
+                {{ c.contrato_fecha_inicio | date: 'dd/MM/yyyy' }} – {{ c.contrato_fecha_fin ? (c.contrato_fecha_fin | date: 'dd/MM/yyyy') : 'sin plazo' }}
+              </td>
+              <td>
+                <ng-container *ngIf="situacion(c) as s; else anulado">
+                  <c-badge [color]="colorSituacion(s)" [textColor]="s === 'POR VENCER' ? 'dark' : 'white'">{{ s }}</c-badge>
+                  <small *ngIf="s === 'POR VENCER' && c.contrato_fecha_fin" class="d-block">{{ diasHasta(c.contrato_fecha_fin, hoy) }} días</small>
+                  <small *ngIf="c.renovado" class="d-block text-body-secondary">Renovado</small>
+                </ng-container>
+                <ng-template #anulado>
+                  <c-badge color="dark">ANULADO</c-badge><small class="d-block">{{ c.contrato_motivo_anulacion }}</small>
+                </ng-template>
+              </td>
+              <td><small>{{ c.contrato_baselegal || '—' }}<ng-container *ngIf="c.contrato_numero"><br />N.º {{ c.contrato_numero }}</ng-container></small></td>
+              <td>
+                <button *ngIf="c.tiene_pdf" cButton type="button" color="secondary" variant="ghost" size="sm" (click)="verPdf(c)"
+                        [attr.aria-label]="'Ver PDF del contrato del ' + (c.contrato_fecha_inicio | date: 'dd/MM/yyyy')">
+                  <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDF
+                </button>
+                <small *ngIf="!c.tiene_pdf" class="text-body-secondary">Sin PDF</small>
+              </td>
+              <td class="text-end text-nowrap">
+                <ng-container *ngIf="puedeContratos && c.contrato_estado === 'ACTIVO'">
+                  <button *ngIf="renovable(c)" cButton type="button" color="primary" variant="outline" size="sm" (click)="renovar(c)"
+                          [attr.aria-label]="'Renovar el contrato que termina el ' + (c.contrato_fecha_fin | date: 'dd/MM/yyyy')">
+                    <i class="fa-solid fa-rotate" aria-hidden="true"></i> Renovar
+                  </button>
+                  <button cButton type="button" color="secondary" variant="ghost" size="sm" (click)="subirPdf(c)" [attr.aria-label]="(c.tiene_pdf ? 'Reemplazar' : 'Adjuntar') + ' PDF'">
+                    <i class="fa-solid fa-upload" aria-hidden="true"></i>
+                  </button>
+                  <button cButton type="button" color="secondary" variant="ghost" size="sm" (click)="corregir(c)" aria-label="Corregir contrato">
+                    <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                  </button>
+                  <button cButton type="button" color="danger" variant="ghost" size="sm" (click)="anular(c)" aria-label="Anular contrato">
+                    <i class="fa-solid fa-ban" aria-hidden="true"></i>
+                  </button>
+                </ng-container>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </c-card-body>
+  </c-card>
+
+  <!-- Cambios de puesto -->
+  <c-card class="mb-4">
+    <c-card-header>
+      <c-row class="align-items-center">
+        <c-col md="6"><strong><i class="fa-solid fa-right-left" aria-hidden="true"></i> Ingreso y cambios de puesto</strong></c-col>
+        <c-col md="6" class="text-md-end">
+          <button *ngIf="puedeMovimientos && vigentes.length" cButton type="button" color="primary" size="sm" (click)="nuevoMovimiento()">
+            <i class="fa-solid fa-right-left" aria-hidden="true"></i> Registrar cambio de puesto
+          </button>
+        </c-col>
+      </c-row>
+    </c-card-header>
+    <c-card-body>
+      <div class="table-responsive">
+        <table cTable small class="align-middle">
+          <thead><tr><th>Fecha</th><th>Movimiento</th><th>Puesto anterior</th><th>Puesto nuevo</th><th>Motivo</th><th>Documento</th></tr></thead>
+          <tbody>
+            <tr *ngIf="!d.movimientos.length"><td colspan="6" class="text-center text-body-secondary">Sin movimientos registrados</td></tr>
+            <tr *ngFor="let m of d.movimientos">
+              <td class="text-nowrap">{{ m.movimiento_fecha | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ m.movimiento_tipo }}<small *ngIf="m.movimiento_origen === 'IMPORTADO'" class="d-block text-body-secondary">Del sistema anterior</small></td>
+              <td>{{ m.puesto_anterior || '—' }}</td>
+              <td>{{ m.puesto_nuevo }}</td>
+              <td><small>{{ m.movimiento_motivo }}</small></td>
+              <td><small>{{ m.movimiento_documento || '—' }}<ng-container *ngIf="m.registrado_por"><br /><span class="text-body-secondary">Registró: {{ m.registrado_por }}</span></ng-container></small></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </c-card-body>
+  </c-card>
+
+  <!-- Asignaciones (registro tal cual, incluidas las columnas del sistema anterior) -->
+  <c-card class="mb-4">
+    <c-card-header><strong><i class="fa-solid fa-id-badge" aria-hidden="true"></i> Asignaciones de puesto</strong></c-card-header>
+    <c-card-body>
+      <p class="small text-body-secondary">
+        Cada asignación es la referencia de los documentos que la persona firmó o en los que figura (órdenes, partes, mantenimiento...): no se
+        modifica ni se borra. En las del sistema anterior, la "fecha de salida" es el fin del contrato de ese momento, no la salida de la institución.
+      </p>
+      <div class="table-responsive">
+        <table cTable small class="align-middle">
+          <thead><tr><th>Puesto</th><th>Estado</th><th>Ingreso</th><th>Fecha de salida (registro anterior)</th><th>Motivo</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let a of d.asignaciones">
+              <td>{{ a.puesto_nombre }} <small class="text-body-secondary">{{ a.personal_definicion }}</small></td>
+              <td><c-badge [color]="a.vigente ? 'success' : 'secondary'">{{ a.ppersonal_estado }}</c-badge></td>
+              <td>{{ a.personal_fecha_ingreso ? (a.personal_fecha_ingreso | date: 'dd/MM/yyyy') : '—' }}</td>
+              <td>{{ a.personal_fecha_salida ? (a.personal_fecha_salida | date: 'dd/MM/yyyy') : '—' }}</td>
+              <td><small>{{ a.personal_motivo_salida || '—' }}</small></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </c-card-body>
+  </c-card>
+</ng-container>
+
+<!-- Formulario de contrato: registrar, renovar o corregir -->
+<c-modal [visible]="!!contrato" (visibleChange)="!$event && (contrato = null)" alignment="center" size="lg" backdrop="static">
+  <ng-container *ngIf="contrato as c">
+    <c-modal-header style="background-color: #bf0411; color: white;">
+      <h5 cModalTitle>{{ c.contrato_id ? 'Corregir contrato' : c.fk_contrato_anterior ? 'Renovar contrato' : 'Registrar contrato' }}</h5>
+      <button cButtonClose white type="button" (click)="contrato = null" aria-label="Cerrar"></button>
+    </c-modal-header>
+    <c-modal-body>
+      <p *ngIf="contratoAnterior && !c.contrato_id" class="small text-body-secondary">
+        Continúa el contrato del {{ contratoAnterior.contrato_fecha_inicio | date: 'dd/MM/yyyy' }} al {{ contratoAnterior.contrato_fecha_fin | date: 'dd/MM/yyyy' }}.
+      </p>
+      <form #f="ngForm" (ngSubmit)="guardarContrato()">
+        <fieldset [disabled]="guardando">
+          <legend class="visually-hidden">Datos del contrato</legend>
+          <c-row class="g-3">
+            <c-col md="6">
+              <label cLabel for="c_puesto">Puesto</label>
+              <select cSelect id="c_puesto" name="c_puesto" [(ngModel)]="c.fk_ppersonal_id" required>
+                <option [ngValue]="null" disabled>Seleccione...</option>
+                <option *ngFor="let a of datos?.asignaciones" [ngValue]="a.ppersonal_id">
+                  {{ a.puesto_nombre }}{{ a.vigente ? ' (en funciones)' : a.personal_fecha_ingreso ? ' (desde ' + (a.personal_fecha_ingreso | date: 'dd/MM/yyyy') + ')' : '' }}
+                </option>
+              </select>
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="c_tipo">Tipo de contrato o nombramiento</label>
+              <select cSelect id="c_tipo" name="c_tipo" [(ngModel)]="c.contrato_tipo" required>
+                <option value="" disabled>Seleccione...</option>
+                <option *ngFor="let t of catalogos?.tipos" [value]="t">{{ t }}</option>
+                <option *ngIf="c.contrato_tipo && !catalogos?.tipos?.includes(c.contrato_tipo)" [value]="c.contrato_tipo">{{ c.contrato_tipo }}</option>
+              </select>
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="c_inicio">Fecha de inicio</label>
+              <input cFormControl type="date" id="c_inicio" name="c_inicio" [(ngModel)]="c.contrato_fecha_inicio" required />
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="c_fin">Fecha de fin</label>
+              <input cFormControl type="date" id="c_fin" name="c_fin" [(ngModel)]="c.contrato_fecha_fin" aria-describedby="c_fin_ayuda" />
+              <small id="c_fin_ayuda" class="text-body-secondary">Vacía si no tiene plazo (nombramiento definitivo).</small>
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="c_regimen">Régimen laboral</label>
+              <select cSelect id="c_regimen" name="c_regimen" [(ngModel)]="c.contrato_regimen">
+                <option value="">—</option>
+                <option *ngFor="let r of catalogos?.regimenes" [value]="r">{{ r }}</option>
+              </select>
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="c_numero">N.º de contrato o acción de personal</label>
+              <input cFormControl id="c_numero" name="c_numero" [(ngModel)]="c.contrato_numero" maxlength="60" />
+            </c-col>
+            <c-col md="8">
+              <label cLabel for="c_base">Base legal</label>
+              <input cFormControl id="c_base" name="c_base" [(ngModel)]="c.contrato_baselegal" maxlength="300" />
+            </c-col>
+            <c-col xs="12">
+              <label cLabel for="c_obs">Observación</label>
+              <textarea cFormControl id="c_obs" name="c_obs" rows="2" [(ngModel)]="c.contrato_observacion" maxlength="1000"></textarea>
+            </c-col>
+            <c-col xs="12">
+              <label cLabel for="c_pdf">PDF del contrato firmado</label>
+              <input cFormControl type="file" id="c_pdf" name="c_pdf" accept="application/pdf" (change)="elegirPdf($event)" aria-describedby="c_pdf_ayuda" />
+              <small id="c_pdf_ayuda" class="text-body-secondary">Opcional; máximo {{ catalogos?.pdf_max_mb ?? 10 }} MB.
+                <ng-container *ngIf="c.contrato_id"> Si adjunta uno, reemplaza al actual (que se conserva en el histórico).</ng-container></small>
+              <div *ngIf="errorPdf" class="text-danger small" role="alert">{{ errorPdf }}</div>
+            </c-col>
+          </c-row>
+        </fieldset>
+        <div *ngIf="errorContrato && c.contrato_fecha_inicio" class="alert alert-warning small mt-3 mb-0" role="alert">{{ errorContrato }}</div>
+      </form>
+    </c-modal-body>
+    <c-modal-footer>
+      <button cButton color="secondary" variant="outline" type="button" (click)="contrato = null">Cancelar</button>
+      <button cButton color="primary" type="button" (click)="guardarContrato()" [disabled]="guardando || !!errorContrato || !!errorPdf">
+        <c-spinner *ngIf="guardando" size="sm"></c-spinner><i *ngIf="!guardando" class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Guardar
+      </button>
+    </c-modal-footer>
+  </ng-container>
+</c-modal>
+
+<!-- Formulario de cambio de puesto -->
+<c-modal [visible]="!!movimiento" (visibleChange)="!$event && (movimiento = null)" alignment="center" size="lg" backdrop="static">
+  <ng-container *ngIf="movimiento as m">
+    <c-modal-header style="background-color: #bf0411; color: white;">
+      <h5 cModalTitle>Registrar cambio de puesto</h5>
+      <button cButtonClose white type="button" (click)="movimiento = null" aria-label="Cerrar"></button>
+    </c-modal-header>
+    <c-modal-body>
+      <p class="small text-body-secondary">
+        La asignación actual se cierra (queda en el historial y en los documentos ya firmados) y se crea una nueva EN FUNCIONES con el puesto nuevo.
+        Los contratos del funcionario siguen vigentes.
+      </p>
+      <fieldset [disabled]="guardando">
+        <legend class="visually-hidden">Datos del cambio de puesto</legend>
+        <c-row class="g-3">
+          <c-col md="6">
+            <label cLabel for="m_origen">Puesto actual</label>
+            <select cSelect id="m_origen" name="m_origen" [(ngModel)]="m.fk_ppersonal_anterior" required>
+              <option *ngFor="let a of vigentes" [ngValue]="a.ppersonal_id">{{ a.puesto_nombre }}</option>
+            </select>
+          </c-col>
+          <c-col md="6">
+            <label cLabel for="m_puesto">Puesto nuevo</label>
+            <select cSelect id="m_puesto" name="m_puesto" [(ngModel)]="m.fk_puesto_nuevo" required>
+              <option [ngValue]="null" disabled>Seleccione...</option>
+              <option *ngFor="let p of catalogos?.puestos" [ngValue]="p.puesto_id">{{ p.puesto_nombre }} ({{ p.puesto_modalidad }})</option>
+            </select>
+          </c-col>
+          <c-col md="4">
+            <label cLabel for="m_fecha">Fecha del cambio</label>
+            <input cFormControl type="date" id="m_fecha" name="m_fecha" [(ngModel)]="m.movimiento_fecha" [max]="hoy" required />
+          </c-col>
+          <c-col md="8">
+            <label cLabel for="m_doc">Documento que lo sustenta</label>
+            <input cFormControl id="m_doc" name="m_doc" [(ngModel)]="m.movimiento_documento" maxlength="120" placeholder="Acción de personal, resolución o memorando" />
+          </c-col>
+          <c-col xs="12">
+            <label cLabel for="m_motivo">Motivo</label>
+            <textarea cFormControl id="m_motivo" name="m_motivo" rows="2" [(ngModel)]="m.movimiento_motivo" maxlength="1000" required></textarea>
+          </c-col>
+        </c-row>
+      </fieldset>
+      <div *ngIf="errorMovimiento && m.fk_puesto_nuevo" class="alert alert-warning small mt-3 mb-0" role="alert">{{ errorMovimiento }}</div>
+    </c-modal-body>
+    <c-modal-footer>
+      <button cButton color="secondary" variant="outline" type="button" (click)="movimiento = null">Cancelar</button>
+      <button cButton color="primary" type="button" (click)="guardarMovimiento()" [disabled]="guardando || !!errorMovimiento">
+        <c-spinner *ngIf="guardando" size="sm"></c-spinner><i *ngIf="!guardando" class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Registrar
+      </button>
+    </c-modal-footer>
+  </ng-container>
+</c-modal>

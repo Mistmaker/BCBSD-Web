@@ -1,0 +1,92 @@
+<c-row>
+  <c-col xs="12">
+    <c-card class="mb-4">
+      <c-card-header style="background-color: #bf0411; color: white;">
+        <strong>Talento Humano - Contratos y puestos del personal</strong>
+      </c-card-header>
+      <c-card-body>
+        <p class="small text-body-secondary">
+          Situación del contrato actual de cada funcionario y su historial de contratos, renovaciones y cambios de puesto.
+          Es informativa: quien está EN FUNCIONES sigue apareciendo en las órdenes, partes y demás documentos aunque su contrato
+          figure vencido. Los contratos del sistema anterior se generaron de la asignación de puesto (su fecha de salida es el fin del contrato).
+        </p>
+
+        <c-row class="g-2 mb-3" role="group" aria-label="Avisos del personal en funciones">
+          <c-col sm="6" lg="3" *ngFor="let a of avisos">
+            <button type="button" class="btn w-100 text-start border h-100" [ngClass]="['border-' + a.color, filtro === a.filtro ? 'border-3' : '']"
+                    (click)="filtro = filtro === a.filtro ? 'EN FUNCIONES' : a.filtro" [attr.aria-pressed]="filtro === a.filtro">
+              <div class="fs-4 fw-semibold">{{ cargando ? '—' : cuenta(a.filtro) }}</div>
+              <div class="small"><i class="fa-solid {{ a.icono }} text-{{ a.color }}" aria-hidden="true"></i> {{ a.titulo }}
+                <ng-container *ngIf="a.filtro === 'POR VENCER'"> ({{ diasAviso }} días)</ng-container></div>
+            </button>
+          </c-col>
+        </c-row>
+
+        <c-row class="g-2 mb-3">
+          <c-col md="8">
+            <input cFormControl placeholder="Buscar por nombre, cédula, puesto o tipo de contrato..." [(ngModel)]="texto" name="texto" aria-label="Buscar funcionario" />
+          </c-col>
+          <c-col md="4">
+            <select cSelect [(ngModel)]="filtro" name="filtro" aria-label="Filtrar personal">
+              <option value="EN FUNCIONES">En funciones ({{ cuenta('EN FUNCIONES') }})</option>
+              <option value="VENCIDO">En funciones con contrato vencido ({{ cuenta('VENCIDO') }})</option>
+              <option value="POR VENCER">Contrato por vencer ({{ cuenta('POR VENCER') }})</option>
+              <option value="SIN CONTRATO">Sin contrato registrado ({{ cuenta('SIN CONTRATO') }})</option>
+              <option value="SIN PDF">Contrato sin PDF ({{ cuenta('SIN PDF') }})</option>
+              <option value="TODOS">Todos, también quienes salieron ({{ cuenta('TODOS') }})</option>
+            </select>
+          </c-col>
+        </c-row>
+
+        <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+        <div class="table-responsive" *ngIf="!cargando">
+          <table cTable hover small class="align-middle">
+            <thead>
+              <tr><th>Funcionario</th><th>Cédula</th><th>Puesto</th><th>Contrato actual</th><th>Vigencia</th><th>Situación</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="!visibles.length"><td colspan="7" class="text-center text-body-secondary">No hay funcionarios para mostrar</td></tr>
+              <tr *ngFor="let f of visibles | filtroGeneral: texto">
+                <td><strong>{{ f.persona_apellidos }}</strong> {{ f.persona_nombres }}</td>
+                <td>{{ f.persona_doc_identidad }}</td>
+                <td>
+                  <ng-container *ngIf="f.en_funciones; else sinFunciones">
+                    {{ f.puesto_nombre }}<br /><small class="text-body-secondary">{{ f.puesto_modalidad }}</small>
+                    <small *ngIf="f.asignaciones_vigentes > 1" class="d-block text-warning-emphasis">
+                      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{ f.asignaciones_vigentes }} puestos en funciones
+                    </small>
+                  </ng-container>
+                  <ng-template #sinFunciones><c-badge color="dark">{{ f.personal_estado === 'EN FUNCIONES' ? 'SIN PUESTO EN FUNCIONES' : f.personal_estado }}</c-badge></ng-template>
+                </td>
+                <td>
+                  <ng-container *ngIf="f.contrato_id; else sinContrato">
+                    {{ f.contrato_tipo }}
+                    <small *ngIf="f.contrato_origen === 'IMPORTADO'" class="d-block text-body-secondary">Del sistema anterior</small>
+                    <small *ngIf="!f.contrato_tiene_pdf" class="d-block text-body-secondary"><i class="fa-solid fa-file-circle-xmark" aria-hidden="true"></i> Sin PDF</small>
+                  </ng-container>
+                  <ng-template #sinContrato><span class="text-body-secondary">—</span></ng-template>
+                </td>
+                <td>
+                  <ng-container *ngIf="f.contrato_fecha_inicio">
+                    {{ f.contrato_fecha_inicio | date: 'dd/MM/yyyy' }} – {{ f.contrato_fecha_fin ? (f.contrato_fecha_fin | date: 'dd/MM/yyyy') : 'sin plazo' }}
+                  </ng-container>
+                </td>
+                <td>
+                  <c-badge [color]="colorSituacion(f.contrato_situacion)" [textColor]="f.contrato_situacion === 'POR VENCER' ? 'dark' : 'white'">
+                    {{ f.contrato_situacion }}
+                  </c-badge>
+                </td>
+                <td class="text-end">
+                  <a cButton [routerLink]="['./', f.personal_id]" color="secondary" size="sm" variant="outline"
+                     [attr.aria-label]="'Historial de contratos y puestos de ' + f.persona_apellidos + ' ' + f.persona_nombres">
+                    <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historial
+                  </a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </c-card-body>
+    </c-card>
+  </c-col>
+</c-row>
