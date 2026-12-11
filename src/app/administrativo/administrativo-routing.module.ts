@@ -77,6 +77,22 @@ const routes: Routes = [
     }, canActivate: [AuthGuard, permisoGuard]
   },
   {
+    path: 'ordenes-trabajo',
+    loadComponent: () => import('./serv-generales/ordenes-trabajo-lista/ordenes-trabajo-lista.component').then(m => m.OrdenesTrabajoListaComponent),
+    data: {
+      permiso: 'ADM_ORDENES_TRABAJO',
+      title: 'Órdenes de trabajo'
+    }, canActivate: [AuthGuard, permisoGuard]
+  },
+  {
+    path: 'ordenes-trabajo/:id',
+    loadComponent: () => import('./serv-generales/orden-trabajo-form/orden-trabajo-form.component').then(m => m.OrdenTrabajoFormComponent),
+    data: {
+      permiso: 'ADM_ORDENES_TRABAJO',
+      title: 'Orden de trabajo'
+    }, canActivate: [AuthGuard, permisoGuard]
+  },
+  {
     path: 'ordenes-movilizacion',
     loadComponent: () => import('./serv-generales/orden-movilizacion-lista/orden-movilizacion-lista.component').then(m => m.OrdenMovilizacionListaComponent),
     data: {

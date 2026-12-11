@@ -1,0 +1,130 @@
+<c-row>
+  <c-col xs="12">
+    <c-card class="mb-4">
+      <c-card-header style="background-color: #bf0411; color: white;">
+        <c-row class="align-items-center">
+          <c-col md="7"><strong>Orden de trabajo - {{ orden ? ('N.º ' + orden.orden_serie + ' · ' + orden.orden_codigo) : 'Nuevas órdenes' }}</strong>
+            <c-badge *ngIf="orden" [color]="orden.orden_estado === 'EMITIDA' ? 'light' : 'dark'" [textColor]="orden.orden_estado === 'EMITIDA' ? 'dark' : 'white'" class="ms-2">{{ orden.orden_estado }}</c-badge>
+          </c-col>
+          <c-col md="5" class="text-md-end">
+            <button *ngIf="orden" cButton type="button" color="light" size="sm" class="me-1" (click)="imprimir()"><i class="fa-solid fa-print"></i> Imprimir</button>
+            <button *ngIf="orden && puedeEditar" cButton type="button" color="light" size="sm" variant="outline" class="me-1" (click)="anular()"><i class="fa-solid fa-ban"></i> Anular</button>
+            <a cButton color="light" size="sm" variant="outline" routerLink="/admin/ordenes-trabajo"><i class="fa-solid fa-arrow-left"></i> Volver</a>
+          </c-col>
+        </c-row>
+      </c-card-header>
+      <c-card-body>
+        <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+        <c-alert color="secondary" class="small py-2" *ngIf="orden?.orden_estado === 'ANULADA'">
+          <i class="fa-solid fa-ban" aria-hidden="true"></i> Anulada: {{ orden?.orden_motivo_anulacion }} ({{ orden?.usuario_anula }}, {{ orden?.orden_fecha_anulacion }})
+        </c-alert>
+        <form *ngIf="!cargando" (ngSubmit)="guardar()" novalidate>
+          <c-row class="g-3 mb-4">
+            <c-col md="6">
+              <label cLabel for="director">Director administrativo, encargado (recibido por)</label>
+              <input cFormControl id="director" name="director" [value]="directorNombre" readonly />
+              <small class="text-danger" *ngIf="esNueva && !config.director">No hay nadie en funciones en el puesto del director administrativo
+                (parámetro MANT_DIRECTOR_PUESTO_ID). La orden se emite sin su firma.</small>
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="cargoDirector">Cargo del director</label>
+              <input cFormControl id="cargoDirector" name="cargoDirector" [(ngModel)]="datos.director_cargo" [readonly]="!puedeEditar" />
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="responsable">Responsable (emitido por)</label>
+              <ng-select id="responsable" name="responsable" [items]="personal" bindValue="ppersonal_id" bindLabel="nombre_completo" required
+                         [(ngModel)]="datos.responsable_id" (change)="alElegirResponsable($event)" [readonly]="!puedeEditar"
+                         placeholder="Buscar funcionario..." [class.is-invalid]="validado && !datos.responsable_id"></ng-select>
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="cargoResponsable">Cargo del responsable</label>
+              <input cFormControl id="cargoResponsable" name="cargoResponsable" list="cargos-sugeridos" style="text-transform: uppercase"
+                     [(ngModel)]="datos.responsable_cargo" [readonly]="!puedeEditar" />
+              <datalist id="cargos-sugeridos"><option *ngFor="let c of cargosSugeridos" [value]="c"></option></datalist>
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="tipo">Tipo de trabajo</label>
+              <select cSelect id="tipo" name="tipo" required [(ngModel)]="datos.orden_tipo_trabajo" [disabled]="!puedeEditar"
+                      [class.is-invalid]="validado && !datos.orden_tipo_trabajo">
+                <option *ngIf="datos.orden_tipo_trabajo && !config.tipos.includes(datos.orden_tipo_trabajo)" [value]="datos.orden_tipo_trabajo">{{ datos.orden_tipo_trabajo }}</option>
+                <option *ngFor="let t of config.tipos" [value]="t">{{ t }}</option>
+              </select>
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="destino">Destino</label>
+              <input cFormControl id="destino" name="destino" required list="destinos-usados" style="text-transform: uppercase" placeholder="Ej. LAVADORA CEDEÑO"
+                     [(ngModel)]="datos.orden_destino" [readonly]="!puedeEditar" [class.is-invalid]="validado && !datos.orden_destino.trim()" />
+              <datalist id="destinos-usados"><option *ngFor="let d of config.destinos" [value]="d"></option></datalist>
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="emision">Fecha de emisión</label>
+              <input cFormControl type="datetime-local" id="emision" name="emision" required [(ngModel)]="datos.orden_fecha_emision" (ngModelChange)="alCambiarEmision()"
+                     [readonly]="!puedeEditar" />
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="hasta">Válido hasta</label>
+              <input cFormControl type="date" id="hasta" name="hasta" required [(ngModel)]="datos.orden_valido_hasta" [readonly]="!puedeEditar"
+                     [min]="datos.orden_fecha_emision.slice(0, 10)" />
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="operador">Operador (opcional)</label>
+              <ng-select id="operador" name="operador" [items]="operadores" bindValue="conductor_id" bindLabel="nombre_completo"
+                         [(ngModel)]="datos.operador_id" [readonly]="!puedeEditar" placeholder="Si se deja vacío, se llena a mano en el impreso"></ng-select>
+              <small class="text-body-secondary" *ngIf="esNueva && seleccion.size > 1">Se asigna el mismo operador a todas las órdenes.</small>
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="ingreso">Fecha de ingreso a la lavadora (opcional)</label>
+              <input cFormControl type="date" id="ingreso" name="ingreso" [(ngModel)]="datos.orden_fecha_utilizacion" [readonly]="!puedeEditar"
+                     [min]="datos.orden_fecha_emision.slice(0, 10)" />
+              <small class="text-body-secondary">Se registra cuando la unidad ingresa al destino; si se deja vacía se escribe a mano en el impreso.</small>
+            </c-col>
+            <c-col md="12">
+              <label cLabel for="obs">Observaciones (opcional, se imprimen)</label>
+              <textarea cFormControl id="obs" name="obs" rows="2" [(ngModel)]="datos.orden_observaciones" [readonly]="!puedeEditar"></textarea>
+            </c-col>
+          </c-row>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h6 class="mb-0">Unidades
+              <small class="text-body-secondary" *ngIf="esNueva">· se emite una orden por cada unidad · {{ seleccion.size }} seleccionada(s)</small>
+              <small class="text-body-secondary" *ngIf="!esNueva">· una orden corresponde a una sola unidad</small>
+            </h6>
+            <div class="d-flex gap-2">
+              <input cFormControl sizing="sm" placeholder="Buscar unidad, placa o estación..." [(ngModel)]="filtroUnidades" name="filtroUnidades" aria-label="Buscar unidad" />
+              <button *ngIf="esNueva && seleccion.size" cButton type="button" size="sm" color="secondary" variant="outline" (click)="limpiarSeleccion()">Quitar todas</button>
+            </div>
+          </div>
+          <div *ngIf="!grupos.length" class="text-body-secondary small py-2">No hay unidades activas que coincidan.</div>
+          <div *ngFor="let g of grupos" class="mb-3">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <small class="fw-semibold text-body-secondary">{{ g.area }}</small>
+              <button *ngIf="esNueva && puedeEditar" cButton type="button" size="sm" color="link" class="p-0 small" (click)="alternarArea(g.vehiculos)">
+                {{ todasMarcadas(g.vehiculos) ? 'Quitar todas' : 'Marcar todas' }}
+              </button>
+            </div>
+            <c-row class="g-2">
+              <c-col *ngFor="let v of g.vehiculos" xs="12" sm="6" lg="4" xl="3">
+                <button type="button" class="unidad" [class.sel]="seleccion.has(v.vehiculo_id)" (click)="alternar(v)" [disabled]="!puedeEditar"
+                        [attr.aria-pressed]="seleccion.has(v.vehiculo_id)" [attr.aria-label]="textoUnidad(v)">
+                  <span class="check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+                  <span><strong>{{ v.vehiculo_sigla || v.vehiculo_placa }} {{ v.vehiculo_sigla ? v.vehiculo_placa : '' }}</strong><br>
+                    <small>{{ v.vehiculo_marca }} {{ v.vehiculo_modelo }}</small></span>
+                </button>
+              </c-col>
+            </c-row>
+          </div>
+
+          <c-alert color="danger" class="mt-3 py-2 small" *ngIf="validado && errores().length">
+            <div *ngFor="let e of errores()"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{ e }}</div>
+          </c-alert>
+          <div class="text-end mt-4" *ngIf="puedeEditar">
+            <button cButton color="primary" type="submit" [disabled]="guardando">
+              <i class="fa-solid fa-floppy-disk"></i>
+              {{ esNueva ? (seleccion.size > 1 ? 'Emitir ' + seleccion.size + ' órdenes' : 'Emitir orden') : 'Guardar cambios' }}
+            </button>
+          </div>
+        </form>
+      </c-card-body>
+    </c-card>
+  </c-col>
+</c-row>

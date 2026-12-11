@@ -1,0 +1,93 @@
+<div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+<c-card class="mb-4" *ngIf="!cargando">
+  <c-card-header style="background-color: #bf0411; color: white;">
+    <c-row class="align-items-center">
+      <c-col md="8"><strong>Organigrama - unidades, siglas y titulares</strong></c-col>
+      <c-col md="4" class="text-md-end">
+        <button cButton type="button" color="light" size="sm" *ngIf="puedeConfigurar" (click)="nueva()"><i class="fa-solid fa-plus"></i> Nueva unidad</button>
+      </c-col>
+    </c-row>
+  </c-card-header>
+  <c-card-body>
+    <c-alert color="warning" *ngIf="sinSiglas || sinTitular">
+      <span *ngIf="sinSiglas">{{ sinSiglas }} unidad(es) activas sin siglas: no pueden emitir documentos. </span>
+      <span *ngIf="sinTitular">{{ sinTitular }} unidad(es) sin titular con usuario: no pueden recibir documentos (designe un titular o asigne el puesto de dirección en Talento Humano).</span>
+    </c-alert>
+    <c-alert color="info" *ngIf="!unidades.length">No hay unidades. Se cargan con la importación del sistema anterior o se crean aquí.</c-alert>
+
+    <c-card class="mb-3 border-primary" *ngIf="editando as e">
+      <c-card-body>
+        <h6>{{ e.direccion_id ? 'Editar ' + e.direccion_nombre : 'Nueva unidad' }}</h6>
+        <form (ngSubmit)="guardar()">
+          <c-row class="g-2">
+            <c-col md="5">
+              <label cLabel for="nombre">Nombre</label>
+              <input cFormControl id="nombre" name="nombre" [(ngModel)]="e.direccion_nombre" required />
+            </c-col>
+            <c-col md="2">
+              <label cLabel for="siglas">Siglas</label>
+              <input cFormControl id="siglas" name="siglas" [(ngModel)]="e.direccion_siglas" maxlength="10" placeholder="DA" />
+            </c-col>
+            <c-col md="2">
+              <label cLabel for="codigo">Código</label>
+              <input cFormControl id="codigo" name="codigo" [(ngModel)]="e.direccion_codigo" placeholder="(las siglas)" />
+            </c-col>
+            <c-col md="3">
+              <label cLabel for="tipo">Clase</label>
+              <select cSelect id="tipo" name="tipo" [(ngModel)]="e.direccion_tipo">
+                <option value="JEFATURA">Jefatura</option><option value="DIRECCION">Dirección</option><option value="SUBDIRECCION">Subdirección</option>
+                <option value="UNIDAD">Unidad</option><option value="GRUPO">Grupo</option>
+              </select>
+            </c-col>
+            <c-col md="5">
+              <label cLabel for="padre">Depende de</label>
+              <ng-select id="padre" name="padre" [items]="superiores" bindValue="direccion_id" bindLabel="direccion_nombre" [(ngModel)]="e.fk_direccion_id"
+                         placeholder="Ninguna (máxima autoridad)"></ng-select>
+            </c-col>
+            <c-col md="5">
+              <label cLabel for="titular">Titular designado (encargo)</label>
+              <ng-select id="titular" name="titular" [items]="usuarios" bindValue="usuario_id" bindLabel="usuario_nombre" [(ngModel)]="e.fk_usuario_titular"
+                         placeholder="El jefe en funciones del puesto de dirección"></ng-select>
+            </c-col>
+            <c-col md="2">
+              <label cLabel for="estado">Estado</label>
+              <select cSelect id="estado" name="estado" [(ngModel)]="e.direccion_estado"><option>ACTIVO</option><option>INACTIVO</option></select>
+            </c-col>
+          </c-row>
+          <div class="mt-2 text-end">
+            <button cButton type="button" color="secondary" variant="ghost" size="sm" class="me-1" (click)="editando = null">Cancelar</button>
+            <button cButton type="submit" color="primary" size="sm" [disabled]="guardando">Guardar</button>
+          </div>
+        </form>
+      </c-card-body>
+    </c-card>
+
+    <div class="table-responsive" *ngIf="unidades.length">
+      <table cTable small hover class="align-middle">
+        <thead><tr><th>Unidad</th><th>Siglas</th><th>Titular</th><th class="text-end">Usuarios</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let n of arbol" [class.text-body-secondary]="n.unidad.direccion_estado === 'INACTIVO'">
+            <td [style.padding-left.rem]="0.5 + n.nivel * 1.5">
+              <i class="fa-solid fa-turn-up fa-rotate-90 me-1 text-body-secondary" *ngIf="n.nivel" aria-hidden="true"></i>{{ n.unidad.direccion_nombre }}
+              <small class="d-block text-body-secondary" [style.padding-left.rem]="n.nivel ? 1.2 : 0">{{ n.unidad.direccion_tipo }}</small>
+            </td>
+            <td><strong *ngIf="n.unidad.direccion_siglas; else faltan">{{ n.unidad.direccion_siglas }}</strong>
+              <ng-template #faltan><c-badge color="warning">Sin siglas</c-badge></ng-template></td>
+            <td>
+              <ng-container *ngIf="n.unidad.titular_nombre; else sinTit">{{ n.unidad.titular_nombre }}
+                <c-badge color="info" class="ms-1" *ngIf="n.unidad.designado">Designado</c-badge>
+                <small class="d-block text-body-secondary">{{ n.unidad.titular_cargo }}</small></ng-container>
+              <ng-template #sinTit><c-badge color="warning">Sin titular con usuario</c-badge></ng-template>
+            </td>
+            <td class="text-end">{{ n.unidad.usuarios }}</td>
+            <td><c-badge [color]="n.unidad.direccion_estado === 'INACTIVO' ? 'secondary' : 'success'">{{ n.unidad.direccion_estado }}</c-badge></td>
+            <td class="text-end">
+              <button cButton type="button" color="secondary" variant="outline" size="sm" *ngIf="puedeConfigurar" (click)="editar(n.unidad)"
+                      [attr.aria-label]="'Editar ' + n.unidad.direccion_nombre"><i class="fa-solid fa-pen"></i></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>
