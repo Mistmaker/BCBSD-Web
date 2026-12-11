@@ -3,6 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { ConfigOrdenTrabajo, OrdenTrabajoGuardar, OrdenTrabajoModel } from '../models/ordenes-trabajo.model';
 
+/** Operador del selector (getConductores.php: activos y en funciones; disabled si su licencia no permite asignarlo) */
+export type OperadorOrdenTrabajo = { conductor_id: number; nombre_completo: string; disabled?: boolean };
+
 export type RespuestaEmision = { msg: string; lote: string; ordenes: { orden_id: number; orden_codigo: string; orden_serie: number; fk_vehiculo_id: number }[] };
 export type RespuestaOrden = { msg: string; orden_id: number; orden_codigo: string };
 
@@ -20,6 +23,9 @@ export class OrdenesTrabajoService {
   }
   getConfig() {
     return this.http.get<ConfigOrdenTrabajo>(`${this.url}/getOrdenesTrabajo.php`, { params: { config: 1 } });
+  }
+  getOperadores() {
+    return this.http.get<OperadorOrdenTrabajo[]>(`${environment.API_URL}/servicios/tthh/getConductores.php`);
   }
   /** Emite una orden por cada unidad de o.vehiculos */
   emitir(o: OrdenTrabajoGuardar) {

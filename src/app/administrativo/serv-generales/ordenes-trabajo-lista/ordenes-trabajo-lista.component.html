@@ -31,6 +31,7 @@
                   <div><i class="fa-solid fa-hashtag" aria-hidden="true"></i> <strong>ORDEN NÚMERO {{ o.orden_serie }}</strong></div>
                   <div><i class="fa-solid fa-barcode" aria-hidden="true"></i> {{ o.orden_codigo }}</div>
                   <div><i class="fa-solid fa-truck" aria-hidden="true"></i> {{ textoUnidad(o) }}</div>
+                  <div *ngIf="o.vehiculo_unidad"><i class="fa-solid fa-building" aria-hidden="true"></i> {{ o.vehiculo_unidad }}</div>
                   <div *ngIf="o.vehiculo_motor"><i class="fa-solid fa-gear" aria-hidden="true"></i> {{ o.vehiculo_motor }} <span class="visually-hidden">(motor)</span></div>
                   <div *ngIf="o.vehiculo_chasis"><i class="fa-solid fa-car-side" aria-hidden="true"></i> {{ o.vehiculo_chasis }} <span class="visually-hidden">(chasis)</span></div>
                 </td>
@@ -41,6 +42,8 @@
                   <div class="texto" title="Destino"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ o.orden_destino }}</div>
                   <div title="Tipo de trabajo"><i class="fa-solid fa-flag" aria-hidden="true"></i> {{ o.orden_tipo_trabajo }}</div>
                   <div class="texto" title="Responsable"><i class="fa-solid fa-user" aria-hidden="true"></i> {{ o.responsable_nombre }}</div>
+                  <div class="texto" title="Operador" *ngIf="o.operador_nombre"><i class="fa-solid fa-id-card" aria-hidden="true"></i> {{ o.operador_nombre }}</div>
+                  <div title="Ingreso a la lavadora" *ngIf="o.orden_fecha_utilizacion"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Ingreso: {{ o.orden_fecha_utilizacion }}</div>
                   <div class="texto" title="Director administrativo" *ngIf="o.director_nombre"><i class="fa-solid fa-user-check" aria-hidden="true"></i> {{ o.director_nombre }}</div>
                   <div class="texto" *ngIf="o.orden_observaciones"><i class="fa-regular fa-comment" aria-hidden="true"></i> {{ o.orden_observaciones }}</div>
                 </td>

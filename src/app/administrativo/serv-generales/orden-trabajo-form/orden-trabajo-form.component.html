@@ -21,7 +21,7 @@
         <form *ngIf="!cargando" (ngSubmit)="guardar()" novalidate>
           <c-row class="g-3 mb-4">
             <c-col md="6">
-              <label cLabel for="director">Director administrativo, encargado</label>
+              <label cLabel for="director">Director administrativo, encargado (recibido por)</label>
               <input cFormControl id="director" name="director" [value]="directorNombre" readonly />
               <small class="text-danger" *ngIf="esNueva && !config.director">No hay nadie en funciones en el puesto del director administrativo
                 (parámetro MANT_DIRECTOR_PUESTO_ID). La orden se emite sin su firma.</small>
@@ -31,7 +31,7 @@
               <input cFormControl id="cargoDirector" name="cargoDirector" [(ngModel)]="datos.director_cargo" [readonly]="!puedeEditar" />
             </c-col>
             <c-col md="6">
-              <label cLabel for="responsable">Responsable</label>
+              <label cLabel for="responsable">Responsable (emitido por)</label>
               <ng-select id="responsable" name="responsable" [items]="personal" bindValue="ppersonal_id" bindLabel="nombre_completo" required
                          [(ngModel)]="datos.responsable_id" (change)="alElegirResponsable($event)" [readonly]="!puedeEditar"
                          placeholder="Buscar funcionario..." [class.is-invalid]="validado && !datos.responsable_id"></ng-select>
@@ -65,6 +65,18 @@
               <label cLabel for="hasta">Válido hasta</label>
               <input cFormControl type="date" id="hasta" name="hasta" required [(ngModel)]="datos.orden_valido_hasta" [readonly]="!puedeEditar"
                      [min]="datos.orden_fecha_emision.slice(0, 10)" />
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="operador">Operador (opcional)</label>
+              <ng-select id="operador" name="operador" [items]="operadores" bindValue="conductor_id" bindLabel="nombre_completo"
+                         [(ngModel)]="datos.operador_id" [readonly]="!puedeEditar" placeholder="Si se deja vacío, se llena a mano en el impreso"></ng-select>
+              <small class="text-body-secondary" *ngIf="esNueva && seleccion.size > 1">Se asigna el mismo operador a todas las órdenes.</small>
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="ingreso">Fecha de ingreso a la lavadora (opcional)</label>
+              <input cFormControl type="date" id="ingreso" name="ingreso" [(ngModel)]="datos.orden_fecha_utilizacion" [readonly]="!puedeEditar"
+                     [min]="datos.orden_fecha_emision.slice(0, 10)" />
+              <small class="text-body-secondary">Se registra cuando la unidad ingresa al destino; si se deja vacía se escribe a mano en el impreso.</small>
             </c-col>
             <c-col md="12">
               <label cLabel for="obs">Observaciones (opcional, se imprimen)</label>

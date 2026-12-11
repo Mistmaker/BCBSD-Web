@@ -26,13 +26,15 @@ describe('OrdenesTrabajoService', () => {
     http.expectOne(`${url}/getOrdenesTrabajo.php?id=4`).flush({});
     service.getConfig().subscribe();
     http.expectOne(`${url}/getOrdenesTrabajo.php?config=1`).flush({});
+    service.getOperadores().subscribe();
+    http.expectOne(`${environment.API_URL}/servicios/tthh/getConductores.php`).flush([]);
     expect(service.urlPdf(4)).toBe(`${environment.API_URL}/reportes/servicios-generales/ordenTrabajo.php?id=4`);
     expect(service.urlPdfLote('ab12')).toBe(`${environment.API_URL}/reportes/servicios-generales/ordenTrabajo.php?lote=ab12`);
   });
 
   it('POST emite, PUT edita y anula con motivo', () => {
     const o: OrdenTrabajoGuardar = { vehiculos: [1], orden_tipo_trabajo: 'LAVADA COMPLETA', orden_destino: 'X', orden_fecha_emision: '2026-12-11T10:38',
-      orden_valido_hasta: '2026-12-31', responsable_id: 1, responsable_cargo: '', director_id: null, director_cargo: '', orden_observaciones: '' };
+      orden_valido_hasta: '2026-12-31', orden_fecha_utilizacion: '', operador_id: null, responsable_id: 1, responsable_cargo: '', director_id: null, director_cargo: '', orden_observaciones: '' };
     service.emitir(o).subscribe();
     expect(http.expectOne(`${url}/setOrdenTrabajo.php`).request.method).toBe('POST');
     service.editar({ ...o, orden_id: 4 }).subscribe();

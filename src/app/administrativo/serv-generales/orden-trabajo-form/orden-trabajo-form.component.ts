@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AlertComponent, BadgeComponent, ButtonDirective, CardBodyComponent, CardComponent, CardHeaderComponent, ColComponent, FormControlDirective,
   FormLabelDirective, FormSelectDirective, RowComponent, SpinnerComponent } from '@coreui/angular';
 import { NgSelectComponent } from '@ng-select/ng-select';
-import { forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import { AuthService } from '../../../auth/auth.service';
@@ -16,7 +16,7 @@ import {
   ConfigOrdenTrabajo, erroresOrdenTrabajo, filtrarUnidades, OrdenTrabajoGuardar, OrdenTrabajoModel, textoUnidad, unidadesPorArea, validoHastaPorDefecto,
   VehiculoOrdenTrabajo
 } from '../../models/ordenes-trabajo.model';
-import { OrdenesTrabajoService } from '../../services/ordenes-trabajo.service';
+import { OperadorOrdenTrabajo, OrdenesTrabajoService } from '../../services/ordenes-trabajo.service';
 
 @Component({
   selector: 'app-orden-trabajo-form',
@@ -39,6 +39,7 @@ export class OrdenTrabajoFormComponent implements OnInit {
   orden: OrdenTrabajoModel | null = null;
   config: ConfigOrdenTrabajo = { tipos: [], cargos: [], director: null, responsable: null, vehiculos: [], destinos: [], fecha_emision: '', valido_hasta: '', validez_dias: 0 };
   personal: PersonalModel[] = [];
+  operadores: OperadorOrdenTrabajo[] = [];
   datos: OrdenTrabajoGuardar = this.vacia();
   seleccion = new Set<number>();
   filtroUnidades = '';
@@ -66,11 +67,14 @@ export class OrdenTrabajoFormComponent implements OnInit {
     forkJoin({
       config: this.servicio.getConfig(),
       personal: this.personalService.getTodos(),
+      // el operador es opcional: si no se puede cargar la lista, se llena a mano en el impreso
+      operadores: this.servicio.getOperadores().pipe(catchError(() => of([] as OperadorOrdenTrabajo[]))),
       orden: ordenId ? this.servicio.getById(ordenId) : of(null),
     }).subscribe({
-      next: ({ config, personal, orden }) => {
+      next: ({ config, personal, operadores, orden }) => {
         this.config = config;
         this.personal = personal;
+        this.operadores = operadores;
         if (orden) {
           this.cargarOrden(orden);
         } else {
@@ -79,7 +83,7 @@ export class OrdenTrabajoFormComponent implements OnInit {
           this.datos.orden_tipo_trabajo = config.tipos[0] ?? '';
           if (config.director) {
             this.datos.director_id = config.director.ppersonal_id;
-            this.datos.director_cargo = config.director.puesto_nombre ?? '';
+            this.datos.director_cargo = config.director.cargo ?? config.director.puesto_nombre ?? '';
           }
           if (config.responsable) {
             this.datos.responsable_id = config.responsable.ppersonal_id;
@@ -93,7 +97,8 @@ export class OrdenTrabajoFormComponent implements OnInit {
   }
 
   private vacia(): OrdenTrabajoGuardar {
-    return { vehiculos: [], orden_tipo_trabajo: '', orden_destino: '', orden_fecha_emision: '', orden_valido_hasta: '', responsable_id: null,
+    return { vehiculos: [], orden_tipo_trabajo: '', orden_destino: '', orden_fecha_emision: '', orden_valido_hasta: '', orden_fecha_utilizacion: '',
+             operador_id: null, responsable_id: null,
              responsable_cargo: '', director_id: null, director_cargo: '', orden_observaciones: '' };
   }
 
@@ -101,10 +106,14 @@ export class OrdenTrabajoFormComponent implements OnInit {
     this.orden = o;
     this.datos = {
       orden_id: o.orden_id, fk_vehiculo_id: o.fk_vehiculo_id, orden_tipo_trabajo: o.orden_tipo_trabajo, orden_destino: o.orden_destino,
-      orden_fecha_emision: o.orden_fecha_emision.replace(' ', 'T'), orden_valido_hasta: o.orden_valido_hasta, responsable_id: o.responsable_id,
+      orden_fecha_emision: o.orden_fecha_emision.replace(' ', 'T'), orden_valido_hasta: o.orden_valido_hasta,
+      orden_fecha_utilizacion: o.orden_fecha_utilizacion ?? '', operador_id: o.operador_id, responsable_id: o.responsable_id,
       responsable_cargo: o.responsable_cargo ?? '', director_id: o.director_id, director_cargo: o.director_cargo ?? '', orden_observaciones: o.orden_observaciones ?? '',
     };
     this.seleccion = new Set([o.fk_vehiculo_id]);
+    if (o.operador_id && !this.operadores.some(x => x.conductor_id === o.operador_id)) {
+      this.operadores = [...this.operadores, { conductor_id: o.operador_id, nombre_completo: o.operador_nombre ?? `Operador ${o.operador_id}` }];
+    }
     // Una orden ya emitida puede ser de una unidad que hoy no está activa: se muestra igual
     if (!this.config.vehiculos.some(v => v.vehiculo_id === o.fk_vehiculo_id)) {
       this.config.vehiculos = [...this.config.vehiculos, { vehiculo_id: o.fk_vehiculo_id, vehiculo_sigla: o.vehiculo_sigla, vehiculo_placa: o.vehiculo_placa,

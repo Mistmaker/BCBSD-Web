@@ -3,7 +3,7 @@ import { erroresOrdenTrabajo, filtrarUnidades, OrdenTrabajoGuardar, textoUnidad,
 describe('ordenes-trabajo.model', () => {
   const orden = (extra: Partial<OrdenTrabajoGuardar> = {}): OrdenTrabajoGuardar => ({
     vehiculos: [1, 2], orden_tipo_trabajo: 'LAVADA COMPLETA', orden_destino: 'LAVADORA CEDEÑO', orden_fecha_emision: '2026-12-11T10:38',
-    orden_valido_hasta: '2026-12-31', responsable_id: 5, responsable_cargo: '', director_id: 4, director_cargo: '', orden_observaciones: '', ...extra,
+    orden_valido_hasta: '2026-12-31', orden_fecha_utilizacion: '', operador_id: null, responsable_id: 5, responsable_cargo: '', director_id: 4, director_cargo: '', orden_observaciones: '', ...extra,
   });
   const v = (id: number, sigla: string | null, placa: string, unidad: string | null): VehiculoOrdenTrabajo => ({
     vehiculo_id: id, vehiculo_sigla: sigla, vehiculo_placa: placa, vehiculo_marca: 'CHEVROLET', vehiculo_modelo: 'D-MAX', vehiculo_tipo: 'CAMIONETA',
@@ -16,6 +16,8 @@ describe('ordenes-trabajo.model', () => {
     expect(erroresOrdenTrabajo(orden({ fk_vehiculo_id: null }), true)).toContain('Seleccione la unidad');
     expect(erroresOrdenTrabajo(orden({ responsable_id: null, orden_destino: ' ', orden_tipo_trabajo: '' })).length).toBe(3);
     expect(erroresOrdenTrabajo(orden({ orden_valido_hasta: '2026-12-10' }))).toContain('"Válido hasta" no puede ser anterior a la fecha de emisión');
+    expect(erroresOrdenTrabajo(orden({ orden_fecha_utilizacion: '2026-12-10' }))).toContain('La fecha de ingreso a la lavadora no puede ser anterior a la emisión');
+    expect(erroresOrdenTrabajo(orden({ orden_fecha_utilizacion: '2026-12-12' }))).toEqual([]);
   });
 
   it('válido hasta: fin de mes o días', () => {

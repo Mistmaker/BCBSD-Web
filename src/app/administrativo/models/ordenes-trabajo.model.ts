@@ -13,6 +13,11 @@ export interface OrdenTrabajoModel {
   orden_destino: string;
   orden_fecha_emision: string;     // 'YYYY-MM-DD HH:mm'
   orden_valido_hasta: string;      // 'YYYY-MM-DD'
+  orden_fecha_utilizacion: string | null;  // F. de ingreso a la lavadora
+  orden_estacion: string | null;
+  operador_id: number | null;
+  operador_nombre: string | null;
+  operador_cc: string | null;
   director_id: number | null;
   director_cargo: string | null;
   director_nombre: string | null;
@@ -53,7 +58,7 @@ export interface VehiculoOrdenTrabajo {
 export interface ConfigOrdenTrabajo {
   tipos: string[];
   cargos: string[];
-  director: { ppersonal_id: number; nombre_completo: string; puesto_nombre: string } | null;
+  director: { ppersonal_id: number; nombre_completo: string; puesto_nombre: string; cargo?: string } | null;
   responsable: { ppersonal_id: number; nombre: string; puesto_nombre: string } | null;
   vehiculos: VehiculoOrdenTrabajo[];
   destinos: string[];
@@ -70,6 +75,8 @@ export interface OrdenTrabajoGuardar {
   orden_destino: string;
   orden_fecha_emision: string;     // 'YYYY-MM-DDTHH:mm' (input datetime-local)
   orden_valido_hasta: string;
+  orden_fecha_utilizacion: string;  // opcional
+  operador_id: number | null;       // opcional (conductor_id)
   responsable_id: number | null;
   responsable_cargo: string;
   director_id: number | null;
@@ -88,6 +95,9 @@ export function erroresOrdenTrabajo(o: OrdenTrabajoGuardar, editando = false): s
   if (!o.orden_valido_hasta) { e.push('Ingrese la fecha "válido hasta"'); }
   if (o.orden_fecha_emision && o.orden_valido_hasta && o.orden_valido_hasta < o.orden_fecha_emision.slice(0, 10)) {
     e.push('"Válido hasta" no puede ser anterior a la fecha de emisión');
+  }
+  if (o.orden_fecha_emision && o.orden_fecha_utilizacion && o.orden_fecha_utilizacion < o.orden_fecha_emision.slice(0, 10)) {
+    e.push('La fecha de ingreso a la lavadora no puede ser anterior a la emisión');
   }
   return e;
 }
