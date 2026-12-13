@@ -6,6 +6,7 @@ import { AuthService } from '../../../auth/auth.service';
 import { Router,RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import Swal from 'sweetalert2';
+import { MarcaService } from '../../../core/marca.service';
 import { AdminService } from '../../../admin/services/admin.service';
 import { errorClave } from '../../../admin/models/usuarios.model';
 
@@ -22,7 +23,7 @@ export class LoginComponent {
   password: string = '';
   error = '';
 
-  constructor(private auth: AuthService, private router: Router, private adminService: AdminService) {}
+  constructor(public marca: MarcaService, private auth: AuthService, private router: Router, private adminService: AdminService) {}
 
   onLogin() {
     this.auth.login({ usuario: this.usuario, password: this.password }).subscribe({

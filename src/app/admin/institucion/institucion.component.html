@@ -1,0 +1,124 @@
+<c-row>
+  <c-col xs="12">
+    <c-card class="mb-4">
+      <c-card-header class="bg-inst">
+        <strong>Administración - Institución</strong>
+      </c-card-header>
+      <c-card-body>
+        <p class="text-body-secondary small">Nombre, escudo y colores con los que el sistema se presenta en el menú, el inicio de sesión,
+          las pantallas y los reportes PDF. Cada cuerpo de bomberos pone los suyos, sin cambiar el código.</p>
+        <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+
+        <form *ngIf="datos" (ngSubmit)="guardar()" novalidate>
+          <h6 class="mt-2">Datos de la institución</h6>
+          <c-row class="g-3 mb-4">
+            <c-col md="8">
+              <label cLabel for="nombre">Nombre</label>
+              <input cFormControl id="nombre" name="nombre" required [(ngModel)]="datos.sistema_nombre" [readonly]="!puedeEditar"
+                     placeholder="Ej.: CUERPO DE BOMBEROS MUNICIPAL" [class.is-invalid]="validado && !datos.sistema_nombre.trim()" />
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="siglas">Siglas</label>
+              <input cFormControl id="siglas" name="siglas" required maxlength="10" style="text-transform: uppercase" [(ngModel)]="datos.sistema_siglas"
+                     [readonly]="!puedeEditar" />
+              <small class="text-body-secondary">Van al inicio de los códigos de los documentos (CB26MOV00001).</small>
+            </c-col>
+            <c-col md="8">
+              <label cLabel for="slogan">Eslogan (opcional)</label>
+              <input cFormControl id="slogan" name="slogan" [(ngModel)]="datos.sistema_slogan" [readonly]="!puedeEditar" />
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="ruc">RUC</label>
+              <input cFormControl id="ruc" name="ruc" maxlength="13" inputmode="numeric" [(ngModel)]="datos.sistema_ruc" [readonly]="!puedeEditar"
+                     appIdentificacion [tipoDoc]="'RUC'" [permitidos]="['RUC']" #idruc="identificacion" />
+              <div class="invalid-feedback d-block" *ngIf="idruc.error">{{ idruc.error }}</div>
+            </c-col>
+            <c-col md="4"><label cLabel for="ciudad">Ciudad</label>
+              <input cFormControl id="ciudad" name="ciudad" [(ngModel)]="datos.sistema_ciudad" [readonly]="!puedeEditar" /></c-col>
+            <c-col md="8"><label cLabel for="direccion">Dirección</label>
+              <input cFormControl id="direccion" name="direccion" [(ngModel)]="datos.sistema_direccion" [readonly]="!puedeEditar" /></c-col>
+            <c-col md="4"><label cLabel for="telefono">Teléfono</label>
+              <input cFormControl id="telefono" name="telefono" [(ngModel)]="datos.sistema_telefono" [readonly]="!puedeEditar" /></c-col>
+            <c-col md="4"><label cLabel for="correo">Correo</label>
+              <input cFormControl id="correo" name="correo" type="email" [(ngModel)]="datos.sistema_correo" [readonly]="!puedeEditar" /></c-col>
+            <c-col md="4"><label cLabel for="web">Sitio web</label>
+              <input cFormControl id="web" name="web" [(ngModel)]="datos.sistema_sitioweb" [readonly]="!puedeEditar" /></c-col>
+            <c-col md="6"><label cLabel for="facebook">Facebook</label>
+              <input cFormControl id="facebook" name="facebook" [(ngModel)]="datos.sistema_facebook" [readonly]="!puedeEditar" /></c-col>
+            <c-col md="6"><label cLabel for="twitter">X / Twitter</label>
+              <input cFormControl id="twitter" name="twitter" [(ngModel)]="datos.sistema_twitter" [readonly]="!puedeEditar" /></c-col>
+          </c-row>
+
+          <c-row class="g-4 mb-4">
+            <c-col lg="5">
+              <h6>Colores de la interfaz</h6>
+              <label cLabel for="primarioTexto">Color principal <small class="text-body-secondary">(encabezados, botones destacados, inicio de sesión)</small></label>
+              <div class="d-flex gap-2 mb-3">
+                <input type="color" class="form-control form-control-color" name="primario" [(ngModel)]="datos.color_primario" [disabled]="!puedeEditar"
+                       aria-label="Elegir el color principal" />
+                <input cFormControl id="primarioTexto" name="primarioTexto" maxlength="7" style="max-width: 8rem; text-transform: uppercase"
+                       [ngModel]="datos.color_primario" (ngModelChange)="colorDesdeTexto('color_primario', $event)" [readonly]="!puedeEditar" />
+              </div>
+              <label cLabel for="menuTexto">Color del menú lateral</label>
+              <div class="d-flex gap-2 mb-3">
+                <input type="color" class="form-control form-control-color" name="menu" [(ngModel)]="datos.color_menu" [disabled]="!puedeEditar"
+                       aria-label="Elegir el color del menú" />
+                <input cFormControl id="menuTexto" name="menuTexto" maxlength="7" style="max-width: 8rem; text-transform: uppercase"
+                       [ngModel]="datos.color_menu" (ngModelChange)="colorDesdeTexto('color_menu', $event)" [readonly]="!puedeEditar" />
+              </div>
+              <small class="text-body-secondary d-block mb-2">El color del texto (blanco u oscuro) se elige solo, para que siempre se lea.</small>
+              <c-alert color="warning" class="py-2 small" *ngFor="let a of avisos"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{ a }}</c-alert>
+              <c-form-check class="mt-3">
+                <input cFormCheckInput type="checkbox" id="pie" name="pie" [checked]="datos.pie_decorativo === 'SI'" [disabled]="!puedeEditar"
+                       (change)="datos.pie_decorativo = $any($event.target).checked ? 'SI' : 'NO'" />
+                <label cFormCheckLabel for="pie">Imágenes decorativas en el pie de los reportes PDF</label>
+              </c-form-check>
+            </c-col>
+            <c-col lg="7">
+              <h6>Vista previa</h6>
+              <div class="muestra" aria-label="Vista previa del menú y de un encabezado con los colores elegidos">
+                <div class="muestra-menu" [style.background]="datos.color_menu" [style.color]="textoVistaPrevia(datos.color_menu)">
+                  <img [src]="vistaArchivo || logoUrl" alt="" />
+                  <strong>{{ datos.sistema_siglas || 'SIGLAS' }}</strong>
+                  <span class="item activo">Panel</span><span class="item">Órdenes de trabajo</span><span class="item">Partes de servicio</span>
+                </div>
+                <div class="muestra-cuerpo">
+                  <div class="muestra-encabezado" [style.background]="datos.color_primario" [style.color]="textoVistaPrevia(datos.color_primario)">
+                    Servicios generales - Órdenes de trabajo
+                  </div>
+                  <div class="muestra-tarjeta">Así se verán los encabezados de las pantallas.</div>
+                </div>
+              </div>
+            </c-col>
+          </c-row>
+
+          <c-alert color="danger" class="py-2 small" *ngIf="validado && errores().length">
+            <div *ngFor="let e of errores()"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{ e }}</div>
+          </c-alert>
+          <div class="text-end mb-4" *ngIf="puedeEditar">
+            <button cButton color="primary" type="submit" [disabled]="guardando"><i class="fa-solid fa-floppy-disk"></i> Guardar datos y colores</button>
+          </div>
+        </form>
+
+        <ng-container *ngIf="datos">
+          <h6 class="border-top pt-3">Escudo</h6>
+          <div class="d-flex flex-wrap gap-4 align-items-center">
+            <img class="escudo" [src]="vistaArchivo || logoUrl" [alt]="logoPropio ? 'Escudo de la institución' : 'Emblema genérico'" />
+            <div>
+              <p class="small mb-2">{{ logoPropio ? 'Escudo de la institución.' : 'Se usa el emblema genérico: suba el escudo de la institución.' }}
+                Se muestra en el menú, en el inicio de sesión y en el encabezado y la marca de agua de los reportes.</p>
+              <p class="small text-body-secondary mb-2">PNG con fondo transparente, de al menos 400 px de lado y hasta 2 MB.</p>
+              <ng-container *ngIf="puedeEditar">
+                <input cFormControl type="file" accept="image/png,image/jpeg,image/webp" class="mb-2" (change)="elegirArchivo($event)" aria-label="Elegir la imagen del escudo" />
+                <button cButton color="primary" size="sm" class="me-2" type="button" [disabled]="!archivo || guardando" (click)="subirLogo()">
+                  <i class="fa-solid fa-upload"></i> Subir escudo</button>
+                <button cButton color="secondary" variant="outline" size="sm" type="button" *ngIf="logoPropio" [disabled]="guardando" (click)="quitarLogo()">
+                  Quitar escudo</button>
+              </ng-container>
+            </div>
+          </div>
+        </ng-container>
+      </c-card-body>
+    </c-card>
+  </c-col>
+</c-row>

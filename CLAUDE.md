@@ -26,6 +26,8 @@ Cada vez que se crea un componente con ruta nueva, o una acción que deba restri
 - Lógica pura (cálculos, validaciones, formatos) en funciones exportadas del modelo, con su `.spec.ts`.
 - PDF del API: abrir con `PdfService.abrir(url)` (envía el JWT); nunca un `<a href>` directo.
 - Campos obligatorios: atributo `required` en el control (el CSS global agrega el "(*)" a la etiqueta).
+- Cédula, RUC y pasaporte: `core/identificacion.ts` (misma regla que el API) y la directiva `appIdentificacion` en el input
+  (`[tipoDoc]`, `[permitidos]`, `#x="identificacion"` para mostrar `x.error`). Nunca aceptar un número sin validar.
 - Gráficos: `@coreui/angular-chartjs`, paleta validada de `models/bitacora.model.ts` (claro/oscuro) y vista de tabla.
 
 ## Pruebas

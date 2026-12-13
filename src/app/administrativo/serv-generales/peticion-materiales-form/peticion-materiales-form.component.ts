@@ -16,6 +16,7 @@ import {
   ConfigPeticion, erroresPeticion, itemVacio, PeticionGuardar, PeticionMaterialesModel, peticionParaGuardar
 } from '../../models/peticion-materiales.model';
 import { PeticionMaterialesService } from '../../services/peticion-materiales.service';
+import { colorPrimarioActual } from '../../../core/marca';
 
 @Component({
   selector: 'app-peticion-materiales-form',
@@ -139,7 +140,7 @@ export class PeticionMaterialesFormComponent implements OnInit {
   anular(): void {
     if (!this.peticion) { return; }
     Swal.fire({ title: `Anular ${this.peticion.peticion_codigo}`, input: 'text', inputLabel: 'Motivo de la anulación', showCancelButton: true,
-                confirmButtonText: 'Anular', cancelButtonText: 'Cancelar', confirmButtonColor: '#bf0411',
+                confirmButtonText: 'Anular', cancelButtonText: 'Cancelar', confirmButtonColor: colorPrimarioActual(),
                 inputValidator: (v) => v?.trim() ? undefined : 'Indique el motivo' })
       .then(x => {
         if (!x.isConfirmed) { return; }

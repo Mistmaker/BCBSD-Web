@@ -61,6 +61,8 @@ export class AphHojaRuta_pacientes {
     aph_hojaruta_paciente_destino!: string;
 
     cie10_descripcion!: string;
+    /** Solo en el formulario: identifica al paciente aunque no tenga cédula (la cédula es opcional) */
+    clave?: string;
 }
 
 export class AphHojaRuta_medicamentos {
@@ -73,10 +75,33 @@ export class AphHojaRuta_medicamentos {
 
 
     fk_paciente_cedula!: string;
+    fk_paciente_clave?: string;
     fk_paciente_nombres!: string;
     fk_medicamento_nombre!: string;
 
     // aph_hojaruta_medicamento_dosis!: string;
     // aph_hojaruta_medicamento_via_administracion!: string;
     // aph_hojaruta_medicamento_frecuencia!: string;
+}
+/** Clave del paciente en el formulario: su cédula, o una propia si no tiene (la cédula del paciente es opcional). */
+export function clavePaciente(cedula: string | null | undefined, existentes: string[]): string {
+  const c = (cedula ?? '').trim().toUpperCase();
+  if (c) { return c; }
+  let n = 1;
+  while (existentes.includes(`SIN-DOC-${n}`)) { n++; }
+  return `SIN-DOC-${n}`;
+}
+
+/** Asigna la clave a los pacientes que vienen del API (no la guardan). */
+export function asignarClavesPacientes(pacientes: AphHojaRuta_pacientes[]): void {
+  const claves: string[] = [];
+  for (const p of pacientes) {
+    p.clave = p.clave ?? clavePaciente(p.aph_hojaruta_paciente_cedula, claves);
+    claves.push(p.clave);
+  }
+}
+
+/** "1712345675" o "Sin documento" */
+export function textoCedulaPaciente(cedula: string | null | undefined): string {
+  return (cedula ?? '').trim() || 'Sin documento';
 }

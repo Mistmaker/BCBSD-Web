@@ -23,6 +23,7 @@ import { ParteService } from '../services/parte.service';
 import { IntervencionesService } from '../../subjefatura/services/intervenciones.service';
 import { AuthService } from '../../auth/auth.service';
 import { PdfService } from '../../core/pdf.service';
+import { IdentificacionDirective } from '../../core/identificacion.directive';
 
 /**
  * Parte de servicio (auxilio o incendio) con el formato del área operativa. El número lo asigna el API.
@@ -30,7 +31,7 @@ import { PdfService } from '../../core/pdf.service';
  */
 @Component({
   selector: 'app-parte-mantenimiento',
-  imports: [CommonModule, FormsModule, RouterLink, RowComponent, ColComponent, CardComponent, CardHeaderComponent, CardBodyComponent, ButtonDirective,
+  imports: [IdentificacionDirective, CommonModule, FormsModule, RouterLink, RowComponent, ColComponent, CardComponent, CardHeaderComponent, CardBodyComponent, ButtonDirective,
     FormDirective, FormLabelDirective, FormControlDirective, FormSelectDirective, AlertComponent, BadgeComponent, ButtonGroupComponent, NgSelectComponent,
     NgLabelTemplateDirective, NgOptionTemplateDirective],
   templateUrl: './parte-mantenimiento.component.html',

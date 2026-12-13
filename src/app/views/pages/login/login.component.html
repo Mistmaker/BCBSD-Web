@@ -3,11 +3,11 @@
     <c-row class="justify-content-center">
       <c-col lg="10" xl="8">
         <c-card-group>
-          <c-card [ngStyle]="{'minWidth.%': 44}" style="background-color: #bf0411;" class="text-white py-5">
+          <c-card [ngStyle]="{'minWidth.%': 44}" class="bg-inst py-5">
             <c-card-body class="text-center">
               <div>
-                <img src="assets/images/logo.png" style="width: 40%;" alt="Logo-Cbsd">
-                <h2>Benemérito Cuerpo de Bomberos Santo Domingo</h2>
+                <img [src]="marca.logoUrl" style="width: 40%; max-height: 220px; object-fit: contain;" [alt]="'Escudo de ' + marca.nombreTitulo">
+                <h2>{{ marca.nombreTitulo }}</h2>
                 <p>
                   Plataforma web para la gestión institucional y trámites internos
                 </p>

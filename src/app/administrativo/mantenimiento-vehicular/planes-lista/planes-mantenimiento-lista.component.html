@@ -1,7 +1,7 @@
 <c-row>
   <c-col lg="7">
     <c-card class="mb-4">
-      <c-card-header style="background-color: #bf0411; color: white;">
+      <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);">
         <c-row class="align-items-center">
           <c-col xs="7"><strong>Planes de mantenimiento preventivo</strong></c-col>
           <c-col xs="5" class="text-end"><a cButton routerLink="./nuevo" *ngIf="auth.tienePermiso('MANT_PLAN_GESTIONAR')" color="primary" size="sm"><i class="fa-solid fa-plus"></i> Nuevo plan</a></c-col>

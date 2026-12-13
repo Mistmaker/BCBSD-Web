@@ -1,5 +1,5 @@
 <c-card class="mb-4">
-  <c-card-header style="background-color: #bf0411; color: white;">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
       <strong>Administración - Parámetros del sistema</strong>
       <button cButton type="button" color="light" size="sm" (click)="cargar()" [disabled]="cargando()" title="Volver a cargar">
@@ -78,7 +78,7 @@
 
 <c-modal [visible]="!!editando" (visibleChange)="!$event && cerrar()" alignment="center" size="lg" scrollable backdrop="static">
   <ng-container *ngIf="editando as p">
-    <c-modal-header style="background-color: #bf0411; color: white;">
+    <c-modal-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);">
       <h5 cModalTitle class="text-break"><i class="fa-solid fa-gear" aria-hidden="true"></i> {{ p.param_key }}</h5>
       <button cButtonClose white type="button" (click)="cerrar()" aria-label="Cerrar"></button>
     </c-modal-header>

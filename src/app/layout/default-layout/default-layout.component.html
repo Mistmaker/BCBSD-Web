@@ -8,9 +8,12 @@
 >
   <c-sidebar-header class="border-bottom">
     <c-sidebar-brand [routerLink]="[]">
-      <svg [class]="{icon: false}" cIcon class="sidebar-brand-full" height="60" name="logo" title="CoreUI Logo"></svg>
-      <svg cIcon class="sidebar-brand-narrow" height="45" name="signet" title="CoreUI Logo"></svg>
-      <!-- <img src="/assets/images/logo-1.png" height="80" alt=""> -->
+      <!-- Escudo y nombre de la institución (Administración > Institución) -->
+      <span class="sidebar-brand-full d-flex align-items-center">
+        <img class="sidebar-brand-logo" [src]="marca.logoUrl" [alt]="'Escudo de ' + marca.nombreTitulo" />
+        <span class="sidebar-brand-texto">{{ marca.marca().siglas }}<small>{{ marca.nombreTitulo }}</small></span>
+      </span>
+      <img class="sidebar-brand-narrow sidebar-brand-narrow-logo" [src]="marca.logoUrl" [alt]="'Escudo de ' + marca.nombreTitulo" />
     </c-sidebar-brand>
   </c-sidebar-header>
 

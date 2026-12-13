@@ -9,7 +9,7 @@ import { forkJoin, of } from 'rxjs';
 import Swal from 'sweetalert2';
 
 import { AuthService } from '../../auth/auth.service';
-import { cedulaValida } from '../../administrativo/models/operadores.model';
+import { errorIdentificacion } from '../../core/identificacion';
 import {
   claveTemporal, errorClave, loginSugerido, loginValido, ModuloPrivilegios, nombrePersona, PerfilModel, PersonaUsuario, rolesMarcados, UsuarioGuardar,
   UsuarioModel
@@ -49,10 +49,11 @@ export class UsuariosMantenimientoComponent implements OnInit {
   get personaExistente() { return this.busqueda?.persona ?? null; }
   /** Nombres y apellidos editables: persona nueva, o usuario externo (los de funcionarios los mantiene Talento Humano) */
   get nombresEditables(): boolean { return this.esNuevo ? !this.personaExistente : !this.usuario!.es_funcionario; }
-  get docValido(): boolean {
-    const d = (this.datos.persona_doc_identidad ?? '').trim();
-    return this.datos.persona_tipo_doc === 'PASAPORTE' ? /^[A-Za-z0-9]{5,20}$/.test(d) : cedulaValida(d);
+  /** Motivo por el que el documento no es válido (core/identificacion.ts, igual que el API), o null */
+  get errorDoc(): string | null {
+    return errorIdentificacion(this.datos.persona_doc_identidad, { tipo: this.datos.persona_tipo_doc, obligatorio: true, permitidos: ['CEDULA', 'PASAPORTE'] });
   }
+  get docValido(): boolean { return this.errorDoc === null; }
   get listoParaDatos(): boolean { return !this.esNuevo || !!this.busqueda; }
   get perfilSeleccionado(): PerfilModel | undefined { return this.perfiles.find(p => p.perfil_id === this.datos.fk_perfil_id); }
   get perfilesElegibles(): PerfilModel[] {
@@ -154,7 +155,7 @@ export class UsuariosMantenimientoComponent implements OnInit {
   errores(): string[] {
     const d = this.datos;
     const e: string[] = [];
-    if (this.esNuevo && !this.docValido) { e.push(d.persona_tipo_doc === 'PASAPORTE' ? 'Ingrese un pasaporte válido' : 'Ingrese una cédula válida'); }
+    if (this.esNuevo && !this.docValido) { e.push('Documento de identidad: ' + this.errorDoc); }
     if (this.esNuevo && !this.busqueda) { e.push('Busque el documento'); return e; }
     if (this.nombresEditables && (!d.persona_nombres.trim() || !d.persona_apellidos.trim())) { e.push('Ingrese nombres y apellidos'); }
     if (d.persona_correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.persona_correo)) { e.push('El correo no es válido'); }

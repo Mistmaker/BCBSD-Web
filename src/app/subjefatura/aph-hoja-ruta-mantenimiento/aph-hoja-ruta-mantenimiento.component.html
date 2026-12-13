@@ -1,12 +1,12 @@
 <c-row ngPreserveWhitespaces>
     <c-col xs="12">
         <c-card class="mb-4">
-            <c-card-header style="background-color: #bf0411;color: white;">
+            <c-card-header style="background-color: var(--inst-primario);color: var(--inst-primario-texto);">
 
                 <c-row>
                     <c-col xs="6">
                         <strong>Registro de Hoja de Ruta de Emergencias</strong>
-                        <!-- <strong *ngIf="!hojaRuta.aph_hojaruta_id">Registro de salida - Ordenes de Movilización del CBSD</strong>} -->
+                        <!-- <strong *ngIf="!hojaRuta.aph_hojaruta_id">Registro de salida - Ordenes de Movilización</strong>} -->
                     </c-col>
                     <c-col xs="6">
                         <div class="d-grid gap-1 d-md-flex justify-content-md-end">
@@ -223,7 +223,7 @@
                                         {{ i+1 }}
                                     </td>
                                     <td>
-                                        {{ paciente.aph_hojaruta_paciente_cedula }}
+                                        {{ textoCedulaPaciente(paciente.aph_hojaruta_paciente_cedula) }}
                                     </td>
                                     <td>
                                         {{ paciente.aph_hojaruta_paciente_apellidos }} {{ paciente.aph_hojaruta_paciente_nombres }}
@@ -420,12 +420,12 @@
                     </c-col>
 
                     <c-col md="12">
-                        <label cLabel class="required-label" for="cedula">Cedula</label>
+                        <label cLabel for="cedula">Cédula (opcional)</label>
                         <c-input-group class="has-validation">
                             <span cInputGroupText><i class="far fa-hashtag"></i></span>
-                            <input cFormControl id="cedula" name="cedula" [(ngModel)]="tmp_cedula" required type="text" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese el destino</c-form-feedback>
+                            <input cFormControl id="cedula" name="cedula" [(ngModel)]="tmp_cedula" type="text" appIdentificacion #idpac="identificacion"
+                                   placeholder="Opcional: si no porta documento, déjela vacía" />
+                            <c-form-feedback [valid]="false">{{ idpac.error ? ('Identificación no válida: ' + idpac.error) : '' }}</c-form-feedback>
                         </c-input-group>
                     </c-col>
 
@@ -607,7 +607,7 @@
                     <c-col md="12">
                         <label cLabel for="tmp_paciente">Paciente</label>
 
-                        <ng-select name="tmp_paciente" style="width: 100%;" id="tmp_paciente" [items]="hojaRuta.pacientes" bindLabel="aph_hojaruta_paciente_apellidos" bindValue="aph_hojaruta_paciente_cedula" [(ngModel)]="tmp_paciente_cedula" placeholder="Buscar paciente..." [searchable]="true" [clearable]="true" required #tmp_paciente="ngModel" [ngClass]="{ 'is-invalid': tmp_paciente.invalid && tmp_paciente.touched }">
+                        <ng-select name="tmp_paciente" style="width: 100%;" id="tmp_paciente" [items]="hojaRuta.pacientes" bindLabel="aph_hojaruta_paciente_apellidos" bindValue="clave" [(ngModel)]="tmp_paciente_cedula" placeholder="Buscar paciente..." [searchable]="true" [clearable]="true" required #tmp_paciente="ngModel" [ngClass]="{ 'is-invalid': tmp_paciente.invalid && tmp_paciente.touched }">
 
                             <ng-template ng-label-tmp let-item="item">
                                 {{ item.aph_hojaruta_paciente_apellidos }} {{ item.aph_hojaruta_paciente_nombres }}
@@ -615,7 +615,7 @@
 
                             <ng-template ng-option-tmp let-item="item">
                                 <div>
-                                    <strong>{{ item.aph_hojaruta_paciente_apellidos }} {{ item.aph_hojaruta_paciente_nombres }} (Ced.: {{ item.aph_hojaruta_paciente_cedula }})</strong><br />
+                                    <strong>{{ item.aph_hojaruta_paciente_apellidos }} {{ item.aph_hojaruta_paciente_nombres }} (Ced.: {{ textoCedulaPaciente(item.aph_hojaruta_paciente_cedula) }})</strong><br />
                                 </div>
                             </ng-template>
                         </ng-select>

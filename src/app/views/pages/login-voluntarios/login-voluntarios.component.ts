@@ -6,6 +6,7 @@ import { AuthService } from '../../../auth/auth.service';
 import { Router,RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import Swal from 'sweetalert2';
+import { MarcaService } from '../../../core/marca.service';
 
 @Component({
   selector: 'app-login-voluntarios',
@@ -19,7 +20,7 @@ export class LoginVoluntariosComponent {
   password: string = '';
   error = '';
 
-  constructor(private auth: AuthService, private router: Router) { }
+  constructor(public marca: MarcaService, private auth: AuthService, private router: Router) { }
 
   onLogin() {
     this.auth.loginVoluntarios({ usuario: this.usuario, password: this.password }).subscribe({

@@ -7,11 +7,12 @@ import { VoluntariosService } from '../../services/ubv/voluntarios.service';
 
 import { ButtonDirective, CardBodyComponent, CardComponent, CardHeaderComponent, ColComponent, RowComponent, TextColorDirective, FormDirective, FormLabelDirective, FormControlDirective, FormFeedbackComponent, InputGroupComponent, InputGroupTextDirective, FormSelectDirective } from '@coreui/angular';
 import Swal from 'sweetalert2';
+import { IdentificacionDirective } from '../../../core/identificacion.directive';
 
 
 @Component({
   selector: 'app-voluntarios-mantenimiento',
-  imports: [ReactiveFormsModule, FormsModule, CommonModule, RowComponent, ColComponent, CardComponent, CardHeaderComponent, CardBodyComponent,
+  imports: [IdentificacionDirective, ReactiveFormsModule, FormsModule, CommonModule, RowComponent, ColComponent, CardComponent, CardHeaderComponent, CardBodyComponent,
     ButtonDirective, RouterLink, TextColorDirective, FormDirective, FormLabelDirective, FormControlDirective, FormFeedbackComponent,
     InputGroupComponent, InputGroupTextDirective, FormSelectDirective],
   templateUrl: './voluntarios-mantenimiento.component.html',

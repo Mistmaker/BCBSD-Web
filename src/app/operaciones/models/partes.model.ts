@@ -3,6 +3,8 @@
  * El número lo asigna el API al guardar: {SIGLAS}-{PA|PI}-{ESTACIÓN}-{AAAA}-{NNNN}.
  * Vehículos, personal y recursos se eligen de catálogos para la estadística por vehículo, estación, bombero y herramienta.
  */
+
+import { errorIdentificacionCampo } from '../../core/identificacion';
 export const ROL_MANDO = 'PERSONA AL MANDO DE LA EMERGENCIA';
 export const ROLES_PERSONAL = [ROL_MANDO, 'PERSONAL DE APH', 'PERSONAL OPERATIVO'];
 export const TIPOS_PARTE = ['AUXILIO', 'INCENDIO'];
@@ -497,6 +499,15 @@ export function validarParte(p: ParteModel, hoy = fechaISO(new Date()), cat?: Ca
       errores.push(`Vehículo ${i + 1}: las horas deben ir en orden (despacho, salida, arribo, fin de operaciones).`);
     }
   });
+  // Identificaciones: cédula, pasaporte o (personas asistidas y quien recibe) RUC válidos, como el API
+  const ids: (string | null)[] = [];
+  p.personas_asistidas?.forEach((a, i) => ids.push(errorIdentificacionCampo(`Identificación de la persona asistida (fila ${i + 1})`, a.parte_persona_identificacion)));
+  p.victimas?.forEach((v, i) => ids.push(errorIdentificacionCampo(`Identificación de la víctima (fila ${i + 1})`, v.parte_victima_identificacion,
+    { tipo: v.parte_victima_tipo_identificacion, permitidos: ['CEDULA', 'PASAPORTE'] })));
+  p.fallecidos?.forEach((f, i) => ids.push(errorIdentificacionCampo(`Identificación del fallecido (fila ${i + 1})`, f.parte_fallecido_identificacion,
+    { tipo: f.parte_fallecido_tipo_identificacion, permitidos: ['CEDULA', 'PASAPORTE'] })));
+  ids.push(errorIdentificacionCampo('Identificación de quien recibe el parte', p.parte_entregado_identificacion));
+  errores.push(...ids.filter((e): e is string => !!e));
   return errores.concat(validarPorTipo(p, cat));
 }
 

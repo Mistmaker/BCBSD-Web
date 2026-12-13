@@ -17,6 +17,7 @@ import {
   VehiculoOrdenTrabajo
 } from '../../models/ordenes-trabajo.model';
 import { OperadorOrdenTrabajo, OrdenesTrabajoService } from '../../services/ordenes-trabajo.service';
+import { colorPrimarioActual } from '../../../core/marca';
 
 @Component({
   selector: 'app-orden-trabajo-form',
@@ -219,7 +220,7 @@ export class OrdenTrabajoFormComponent implements OnInit {
   anular(): void {
     if (!this.orden) { return; }
     Swal.fire({ title: `Anular ${this.orden.orden_codigo}`, input: 'text', inputLabel: 'Motivo de la anulación', showCancelButton: true,
-                confirmButtonText: 'Anular', cancelButtonText: 'Cancelar', confirmButtonColor: '#bf0411',
+                confirmButtonText: 'Anular', cancelButtonText: 'Cancelar', confirmButtonColor: colorPrimarioActual(),
                 inputValidator: (v) => v?.trim() ? undefined : 'Indique el motivo' })
       .then(x => {
         if (!x.isConfirmed) { return; }

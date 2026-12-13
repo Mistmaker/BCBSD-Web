@@ -6,6 +6,7 @@ import { IconSetService } from '@coreui/icons-angular';
 
 import { DefaultLayoutComponent } from './default-layout.component';
 import { AuthService } from '../../auth/auth.service';
+import { MarcaService } from '../../core/marca.service';
 
 describe('DefaultLayoutComponent (menú)', () => {
   let auth: any;
@@ -20,7 +21,8 @@ describe('DefaultLayoutComponent (menú)', () => {
       refrescarPermisos: jasmine.createSpy('refrescarPermisos').and.returnValue(of(undefined)),
     };
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideNoopAnimations(), IconSetService, { provide: AuthService, useValue: auth }]
+      providers: [provideRouter([]), provideNoopAnimations(), IconSetService, { provide: AuthService, useValue: auth },
+        { provide: MarcaService, useValue: { logoUrl: '', nombreTitulo: 'CB', marca: () => ({ siglas: 'CB' }) } }]
     });
     TestBed.overrideComponent(DefaultLayoutComponent, { set: { template: '' } });
   });

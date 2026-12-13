@@ -417,7 +417,7 @@
                 <tbody>
                   <tr *ngFor="let a of parte.personas_asistidas; let i = index">
                     <td><input cFormControl [name]="'asistida_nombre_' + i" [(ngModel)]="a.parte_persona_nombre" aria-label="Nombres" /></td>
-                    <td><input cFormControl [name]="'asistida_identificacion_' + i" [(ngModel)]="a.parte_persona_identificacion" aria-label="Cédula" /></td>
+                    <td><input cFormControl [name]="'asistida_identificacion_' + i" [(ngModel)]="a.parte_persona_identificacion" aria-label="Cédula" appIdentificacion #ida="identificacion" [title]="ida.error || ''" /></td>
                     <td><input cFormControl [name]="'asistida_telefono_' + i" [(ngModel)]="a.parte_persona_telefono" aria-label="Teléfono" /></td>
                     <td><select cSelect [name]="'asistida_propiedad_' + i" [(ngModel)]="a.parte_persona_propiedad" aria-label="Propiedad">
                         <option value="">—</option>
@@ -449,7 +449,8 @@
                     <td><input cFormControl [name]="'victima_hoja_' + i" [(ngModel)]="v.parte_victima_numero_hoja" aria-label="Hoja 002" /></td>
                     <td><select cSelect [name]="'victima_tipo_id_' + i" [(ngModel)]="v.parte_victima_tipo_identificacion" aria-label="Tipo de identificación">
                         <option value="">—</option><option *ngFor="let t of tiposIdentificacion" [value]="t">{{ t }}</option></select></td>
-                    <td><input cFormControl [name]="'victima_id_' + i" [(ngModel)]="v.parte_victima_identificacion" aria-label="Identificación" /></td>
+                    <td><input cFormControl [name]="'victima_id_' + i" [(ngModel)]="v.parte_victima_identificacion" aria-label="Identificación" appIdentificacion
+                               [tipoDoc]="v.parte_victima_tipo_identificacion" [permitidos]="['CEDULA', 'PASAPORTE']" #idv="identificacion" [title]="idv.error || ''" /></td>
                     <td><input cFormControl [name]="'victima_nombre_' + i" [(ngModel)]="v.parte_victima_nombres" aria-label="Nombres" /></td>
                     <td><input cFormControl type="number" min="0" max="130" [name]="'victima_edad_' + i" [(ngModel)]="v.parte_victima_edad" aria-label="Edad" /></td>
                     <td><select cSelect [name]="'victima_tipo_edad_' + i" [(ngModel)]="v.parte_victima_tipo_edad" aria-label="Tipo de edad">
@@ -490,7 +491,8 @@
                     <td><input cFormControl [name]="'fallecido_numero_' + i" [(ngModel)]="f.parte_fallecido_numero" aria-label="Número" /></td>
                     <td><select cSelect [name]="'fallecido_tipo_id_' + i" [(ngModel)]="f.parte_fallecido_tipo_identificacion" aria-label="Tipo de identificación">
                         <option value="">—</option><option *ngFor="let t of tiposIdentificacion" [value]="t">{{ t }}</option></select></td>
-                    <td><input cFormControl [name]="'fallecido_id_' + i" [(ngModel)]="f.parte_fallecido_identificacion" aria-label="Identificación" /></td>
+                    <td><input cFormControl [name]="'fallecido_id_' + i" [(ngModel)]="f.parte_fallecido_identificacion" aria-label="Identificación" appIdentificacion
+                               [tipoDoc]="f.parte_fallecido_tipo_identificacion" [permitidos]="['CEDULA', 'PASAPORTE']" #idf="identificacion" [title]="idf.error || ''" /></td>
                     <td><input cFormControl [name]="'fallecido_nombre_' + i" [(ngModel)]="f.parte_fallecido_nombres" aria-label="Nombres" /></td>
                     <td><input cFormControl type="number" min="0" max="130" [name]="'fallecido_edad_' + i" [(ngModel)]="f.parte_fallecido_edad" aria-label="Edad" /></td>
                     <td><select cSelect [name]="'fallecido_tipo_edad_' + i" [(ngModel)]="f.parte_fallecido_tipo_edad" aria-label="Tipo de edad">
@@ -725,7 +727,9 @@
               </c-col>
               <c-col md="4">
                 <label cLabel for="parte_entregado_identificacion">Cédula de ciudadanía</label>
-                <input cFormControl id="parte_entregado_identificacion" name="parte_entregado_identificacion" [(ngModel)]="parte.parte_entregado_identificacion" />
+                <input cFormControl id="parte_entregado_identificacion" name="parte_entregado_identificacion" [(ngModel)]="parte.parte_entregado_identificacion"
+                       appIdentificacion #ide="identificacion" />
+                <div class="invalid-feedback d-block" *ngIf="ide.error">{{ ide.error }}</div>
               </c-col>
               <c-col md="3">
                 <label cLabel for="parte_fecha_entrega">Fecha de entrega</label>

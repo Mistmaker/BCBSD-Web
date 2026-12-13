@@ -1,7 +1,7 @@
 <c-row>
   <c-col xs="12">
     <c-card class="mb-4">
-      <c-card-header style="background-color: #bf0411; color: white;">
+      <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <strong>Unidades - Bitácora de vehículos</strong>
           <button cButton type="button" color="light" size="sm" (click)="imprimir()" [disabled]="!vehiculos.length || imprimiendo || cargando"
