@@ -7,7 +7,7 @@ import { ReactiveFormsModule, FormsModule, NgForm } from '@angular/forms';
 import { ButtonDirective, CardBodyComponent, CardComponent, CardHeaderComponent, ColComponent, RowComponent, TableDirective, ModalBodyComponent, ModalComponent, ModalFooterComponent, ModalHeaderComponent, ModalTitleDirective, ModalToggleDirective, TextColorDirective, FormDirective, FormLabelDirective, FormControlDirective, FormFeedbackComponent, InputGroupComponent, InputGroupTextDirective, FormSelectDirective, ButtonCloseDirective } from '@coreui/angular';
 import { NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent } from '@ng-select/ng-select';
 import Swal from 'sweetalert2';
-import { AphHojaRuta, AphHojaRuta_medicamentos, AphHojaRuta_pacientes, AphHojaRuta_tipoEmergencia, AphHojaRuta_vehiculos } from '../models/aph-hojaruta.model';
+import { AphHojaRuta, AphHojaRuta_medicamentos, AphHojaRuta_pacientes, AphHojaRuta_tipoEmergencia, AphHojaRuta_vehiculos, asignarClavesPacientes, clavePaciente, textoCedulaPaciente } from '../models/aph-hojaruta.model';
 import { VehiculosModel } from '../../administrativo/models/vehiculos.model';
 import { PersonalModel } from '../../tthh/models/personal.model';
 import { HojaRutaService } from '../services/aph/hoja-ruta.service';
@@ -66,6 +66,7 @@ export class AphHojaRutaMantenimientoComponent {
   tmp_presentacion!: string;
   tmp_cantidad!: string;
   tmp_paciente_cedula!: string;
+  readonly textoCedulaPaciente = textoCedulaPaciente;
 
   errorMessage: string = '';
   customStylesValidated = false;
@@ -102,6 +103,7 @@ export class AphHojaRutaMantenimientoComponent {
           if (!this.hojaRuta.pacientes) {
             this.hojaRuta.pacientes = [];
           }
+          asignarClavesPacientes(this.hojaRuta.pacientes);
 
           if (!this.hojaRuta.vehiculos) {
             this.hojaRuta.vehiculos = [];
@@ -238,9 +240,16 @@ export class AphHojaRutaMantenimientoComponent {
   }
 
   agregarPaciente() {
+    // La cédula es opcional (el paciente puede no portarla), pero si se ingresa debe ser válida y no repetida
     const error = errorIdentificacion(this.tmp_cedula);
     if (error) {
       Swal.fire('Atención', 'Identificación del paciente: ' + error, 'warning');
+      return;
+    }
+    const claves = this.hojaRuta.pacientes.map(p => p.clave ?? '');
+    const clave = clavePaciente(this.tmp_cedula, claves);
+    if (claves.includes(clave)) {
+      Swal.fire('Atención', 'Ese paciente ya está registrado en esta hoja de ruta.', 'warning');
       return;
     }
     let nuevoPaciente = new AphHojaRuta_pacientes();
@@ -248,7 +257,8 @@ export class AphHojaRutaMantenimientoComponent {
     let cod = this.cie10.find(c => c.cie_id === this.tmp_cie10_id)?.cie_codigo || '';
     let dec = this.cie10.find(c => c.cie_id === this.tmp_cie10_id)?.cie_descripcion || '';
     nuevoPaciente.cie10_descripcion = cod + ' - ' + dec;
-    nuevoPaciente.aph_hojaruta_paciente_cedula = this.tmp_cedula;
+    nuevoPaciente.aph_hojaruta_paciente_cedula = (this.tmp_cedula ?? '').trim().toUpperCase();
+    nuevoPaciente.clave = clave;
     nuevoPaciente.aph_hojaruta_paciente_apellidos = this.tmp_apellidos;
     nuevoPaciente.aph_hojaruta_paciente_nombres = this.tmp_nombres;
     nuevoPaciente.aph_hojaruta_paciente_condicion_inicial = this.tmp_condicion_inicial;
@@ -292,7 +302,10 @@ export class AphHojaRutaMantenimientoComponent {
 
   agregarMedicamento() {
     let medicamento = new AphHojaRuta_medicamentos();
-    medicamento.fk_paciente_cedula = this.tmp_paciente_cedula;
+    // tmp_paciente_cedula guarda la clave del paciente (su cédula, o SIN-DOC-n si no tiene)
+    const paciente = this.hojaRuta.pacientes.find(p => p.clave === this.tmp_paciente_cedula);
+    medicamento.fk_paciente_clave = this.tmp_paciente_cedula;
+    medicamento.fk_paciente_cedula = paciente?.aph_hojaruta_paciente_cedula ?? '';
     medicamento.fk_medicamento = this.tmp_medicamento_id;
     medicamento.fk_paciente_nombres = this.tmp_medicamento_nombre;
     medicamento.aph_hojaruta_medicamento_presentacion = this.tmp_presentacion;
