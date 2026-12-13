@@ -3,7 +3,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { NgScrollbar } from 'ngx-scrollbar';
 
-import { IconDirective } from '@coreui/icons-angular';
 import {
   ContainerComponent,
   ShadowOnScrollDirective,
@@ -18,6 +17,7 @@ import {
 
 import { DefaultFooterComponent, DefaultHeaderComponent } from './';
 import { AuthService } from '../../auth/auth.service';
+import { MarcaService } from '../../core/marca.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -34,7 +34,6 @@ import { AuthService } from '../../auth/auth.service';
     ContainerComponent,
     DefaultFooterComponent,
     DefaultHeaderComponent,
-    IconDirective,
     NgScrollbar,
     RouterOutlet,
     RouterLink,
@@ -45,7 +44,7 @@ export class DefaultLayoutComponent {
   /** Se llena con el menú del usuario (getMenuUsuario.php); nunca con el menú completo de ejemplo. */
   public navItems: any[] = [];
 
-  constructor(private _authService: AuthService, private destroyRef: DestroyRef) {
+  constructor(private _authService: AuthService, private destroyRef: DestroyRef, public marca: MarcaService) {
     this.cargarMenu();
     // Si cambian los privilegios del usuario conectado (se los asigna o quita el administrador, o una
     // pantalla le niega el acceso), se recargan el menú y los permisos sin volver a iniciar sesión.

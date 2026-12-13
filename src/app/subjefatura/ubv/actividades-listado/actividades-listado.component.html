@@ -1,7 +1,7 @@
 <c-row ngPreserveWhitespaces>
     <c-col xs="12">
         <c-card class="mb-4">
-            <c-card-header style="background-color: #bf0411;color: white;">
+            <c-card-header style="background-color: var(--inst-primario);color: var(--inst-primario-texto);">
                 <c-row>
                     <c-col xs="6">
                         <strong>Listado de Actividades</strong>
@@ -76,7 +76,7 @@
 
 <!-- FORMULARIOS MODALES -->
 <c-modal #scrollableLongContentModal id="scrollableLongContentModal" alignment="center" size="xl" scrollable>
-    <c-modal-header style="background-color: #bf0411;color: white;">
+    <c-modal-header style="background-color: var(--inst-primario);color: var(--inst-primario-texto);">
         <h5 cModalTitle>Exportar</h5>
         <button [cModalToggle]="scrollableLongContentModal.id" cButtonClose> </button>
     </c-modal-header>

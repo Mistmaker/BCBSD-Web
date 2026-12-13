@@ -1,7 +1,7 @@
 <c-row>
   <c-col xs="12">
     <c-card class="mb-4">
-      <c-card-header style="background-color: #bf0411; color: white;">
+      <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);">
         <c-row class="align-items-center">
           <c-col md="7"><strong>Petición de materiales - {{ peticion ? peticion.peticion_codigo : 'Nueva' }}</strong>
             <c-badge *ngIf="peticion" [color]="peticion.peticion_estado === 'EMITIDA' ? 'light' : 'dark'" [textColor]="peticion.peticion_estado === 'EMITIDA' ? 'dark' : 'white'" class="ms-2">{{ peticion.peticion_estado }}</c-badge>

@@ -7,6 +7,7 @@ import { delay, filter, map, tap } from 'rxjs/operators';
 import { ColorModeService } from '@coreui/angular';
 import { IconSetService } from '@coreui/icons-angular';
 import { iconSubset } from './icons/icon-subset';
+import { MarcaService } from './core/marca.service';
 
 @Component({
     selector: 'app-root',
@@ -14,7 +15,7 @@ import { iconSubset } from './icons/icon-subset';
     imports: [RouterOutlet]
 })
 export class AppComponent implements OnInit {
-  title = 'BCBSD - Plataforma Web';
+  title = 'Portal Web';
 
   readonly #destroyRef: DestroyRef = inject(DestroyRef);
   readonly #activatedRoute: ActivatedRoute = inject(ActivatedRoute);
@@ -23,6 +24,7 @@ export class AppComponent implements OnInit {
 
   readonly #colorModeService = inject(ColorModeService);
   readonly #iconSetService = inject(IconSetService);
+  readonly #marca = inject(MarcaService);
 
   constructor() {
     this.#titleService.setTitle(this.title);
@@ -30,6 +32,8 @@ export class AppComponent implements OnInit {
     this.#iconSetService.icons = { ...iconSubset };
     this.#colorModeService.localStorageItemName.set('coreui-free-angular-admin-template-theme-default');
     this.#colorModeService.eventName.set('ColorSchemeChange');
+    // Nombre, escudo y colores de la institución (Administración > Institución)
+    this.#marca.cargar().pipe(takeUntilDestroyed(this.#destroyRef)).subscribe();
   }
 
   ngOnInit(): void {

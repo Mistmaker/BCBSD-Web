@@ -1,7 +1,7 @@
 <c-row ngPreserveWhitespaces>
     <c-col xs="12">
         <c-card class="mb-4">
-            <c-card-header style="background-color: #bf0411;color: white;">
+            <c-card-header style="background-color: var(--inst-primario);color: var(--inst-primario-texto);">
                 <c-row>
                     <c-col xs="6">
                         <strong>{{ documento.documento_id ? 'Editar Documento' : 'Registrar Documento' }}</strong>
@@ -23,7 +23,7 @@
                         <label cLabel class="required-label" for="numeroDocumento">Número de Documento</label>
                         <c-input-group class="has-validation">
                             <span cInputGroupText><i class="fa fa-file"></i></span>
-                            <input cFormControl id="numeroDocumento" name="numeroDocumento" [(ngModel)]="documento.documento_numero_documento" placeholder="BCBSD-XX-202X-XXX-M" required type="text" />
+                            <input cFormControl id="numeroDocumento" name="numeroDocumento" [(ngModel)]="documento.documento_numero_documento" placeholder="SIGLAS-XX-202X-XXX-M" required type="text" />
                             <c-form-feedback [valid]="true">Ok!</c-form-feedback>
                             <c-form-feedback [valid]="false">Ingrese el número de documento</c-form-feedback>
                         </c-input-group>
@@ -43,7 +43,7 @@
                         <label cLabel class="required-label" for="fechaDocumento">Fecha de Documento</label>
                         <c-input-group class="has-validation">
                             <span cInputGroupText><i class="fa fa-file"></i></span>
-                            <input cFormControl id="fechaDocumento" name="fechaDocumento" [(ngModel)]="documento.documento_fecha_documento" placeholder="BCBSD-XX-202X-XXX-M" required type="date" />
+                            <input cFormControl id="fechaDocumento" name="fechaDocumento" [(ngModel)]="documento.documento_fecha_documento" placeholder="SIGLAS-XX-202X-XXX-M" required type="date" />
                             <c-form-feedback [valid]="true">Ok!</c-form-feedback>
                             <c-form-feedback [valid]="false">Ingrese la fecha del documento</c-form-feedback>
                         </c-input-group>

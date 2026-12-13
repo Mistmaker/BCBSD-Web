@@ -57,9 +57,51 @@ a[cButton] i {
 button[cButton]:hover i,
 a[cButton]:hover i {
   transform: scale(1.4);
-  color: #e51e1e; // Azul animado opcional
+  color: var(--inst-primario);
 }
 
-// color rojo bomberil (escudo)
-$institucional_primario: #bf0411;
+// Marca de la institución (Administración > Institución): core/marca.service.ts pone estas variables en :root
+// con los colores configurados; aquí van los valores por defecto mientras carga.
+:root {
+  --inst-primario: #BF0411;
+  --inst-primario-texto: #FFFFFF;
+  --inst-primario-oscuro: #9C030E;
+  --inst-menu: #212631;
+  --inst-menu-texto: #FFFFFF;
+  --inst-menu-texto-suave: rgba(255, 255, 255, 0.72);
+  --inst-menu-resalte: rgba(255, 255, 255, 0.08);
+  --inst-menu-borde: rgba(255, 255, 255, 0.12);
+}
+
+// Menú lateral con el color de la institución (el texto se ajusta para que siempre se lea)
+.sidebar.sidebar-fixed {
+  --cui-sidebar-bg: var(--inst-menu) !important;
+  --cui-sidebar-color: var(--inst-menu-texto) !important;
+  --cui-sidebar-border-color: var(--inst-menu-borde) !important;
+  --cui-sidebar-brand-color: var(--inst-menu-texto) !important;
+  --cui-sidebar-header-bg: var(--inst-menu-resalte) !important;
+  --cui-sidebar-footer-bg: var(--inst-menu-resalte) !important;
+  --cui-sidebar-toggler-bg: var(--inst-menu-resalte) !important;
+  --cui-sidebar-nav-title-color: var(--inst-menu-texto-suave) !important;
+  --cui-sidebar-nav-link-color: var(--inst-menu-texto-suave) !important;
+  --cui-sidebar-nav-link-icon-color: var(--inst-menu-texto-suave) !important;
+  --cui-sidebar-nav-link-hover-color: var(--inst-menu-texto) !important;
+  --cui-sidebar-nav-link-hover-bg: var(--inst-menu-resalte) !important;
+  --cui-sidebar-nav-link-hover-icon-color: var(--inst-menu-texto) !important;
+  --cui-sidebar-nav-link-active-color: var(--inst-menu-texto) !important;
+  --cui-sidebar-nav-link-active-bg: var(--inst-menu-resalte) !important;
+  --cui-sidebar-nav-link-active-icon-color: var(--inst-menu-texto) !important;
+  --cui-sidebar-nav-group-bg: var(--inst-menu-resalte) !important;
+  --cui-sidebar-nav-group-toggle-show-color: var(--inst-menu-texto) !important;
+  background-color: var(--inst-menu) !important;
+  color: var(--inst-menu-texto) !important;
+}
+.sidebar-brand-logo { height: 52px; width: auto; max-width: 64px; object-fit: contain; }
+.sidebar-brand-narrow-logo { height: 40px; width: auto; object-fit: contain; }
+.sidebar-brand-texto { display: flex; flex-direction: column; line-height: 1.1; margin-left: .6rem; color: var(--inst-menu-texto);
+  text-transform: uppercase; font-weight: 700; font-size: .78rem; letter-spacing: .02em; max-width: 170px; white-space: normal; }
+.sidebar-brand-texto small { font-weight: 600; font-size: .68rem; opacity: .8; }
+
+// Encabezados y fondos con el color principal de la institución (en vez de un color escrito en cada pantalla)
+.bg-inst { background-color: var(--inst-primario) !important; color: var(--inst-primario-texto) !important; }
 

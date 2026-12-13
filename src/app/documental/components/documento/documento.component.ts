@@ -11,6 +11,7 @@ import { AuthService } from '../../../auth/auth.service';
 import { PdfService } from '../../../core/pdf.service';
 import { ACCIONES, AccionDocumento, DocumentoDetalle, estadoDocumento, textoAccionRecorrido, UsuarioDocumental } from '../../models/documental.model';
 import { DocumentalService } from '../../services/documental.service';
+import { colorPrimarioActual } from '../../../core/marca';
 
 /** Documento: datos, destinatarios, hoja de ruta y acciones que el API permite al usuario. */
 @Component({
@@ -128,7 +129,7 @@ export class DocumentoComponent implements OnInit {
       return;
     }
     Swal.fire({ title: def.texto, text: def.confirmar, icon: 'question', showCancelButton: true, confirmButtonText: def.texto, cancelButtonText: 'Cancelar',
-                confirmButtonColor: a === 'anular' || a === 'descartar' ? '#bf0411' : undefined })
+                confirmButtonColor: a === 'anular' || a === 'descartar' ? colorPrimarioActual() : undefined })
       .then(x => { if (x.isConfirmed) { ejecutar(); } });
   }
 }

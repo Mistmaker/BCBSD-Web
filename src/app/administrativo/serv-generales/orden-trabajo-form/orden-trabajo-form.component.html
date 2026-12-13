@@ -1,7 +1,7 @@
 <c-row>
   <c-col xs="12">
     <c-card class="mb-4">
-      <c-card-header style="background-color: #bf0411; color: white;">
+      <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);">
         <c-row class="align-items-center">
           <c-col md="7"><strong>Orden de trabajo - {{ orden ? ('N.º ' + orden.orden_serie + ' · ' + orden.orden_codigo) : 'Nuevas órdenes' }}</strong>
             <c-badge *ngIf="orden" [color]="orden.orden_estado === 'EMITIDA' ? 'light' : 'dark'" [textColor]="orden.orden_estado === 'EMITIDA' ? 'dark' : 'white'" class="ms-2">{{ orden.orden_estado }}</c-badge>
