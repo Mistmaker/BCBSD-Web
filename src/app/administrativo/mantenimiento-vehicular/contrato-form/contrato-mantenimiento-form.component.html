@@ -61,7 +61,9 @@
             </c-col>
             <c-col md="3">
               <label cLabel for="ruc">RUC</label>
-              <input cFormControl id="ruc" name="ruc" [(ngModel)]="contrato.contrato_ruc" maxlength="13" />
+              <input cFormControl id="ruc" name="ruc" [(ngModel)]="contrato.contrato_ruc" maxlength="13" inputmode="numeric" appIdentificacion
+                     [tipoDoc]="'RUC'" [permitidos]="['RUC']" #idr="identificacion" />
+              <div class="invalid-feedback d-block" *ngIf="idr.error">{{ idr.error }}</div>
             </c-col>
             <c-col md="4">
               <label cLabel for="representante">Representante legal</label>

@@ -43,9 +43,10 @@
             <label cLabel class="required-label" for="cedula">Cédula</label>
             <c-input-group class="has-validation">
               <span cInputGroupText><i class="fa fa-id-card"></i></span>
-              <input cFormControl id="cedula" name="cedula" [(ngModel)]="voluntario.voluntario_doc_identidad" required type="text" />
+              <input cFormControl id="cedula" name="cedula" [(ngModel)]="voluntario.voluntario_doc_identidad" required type="text" appIdentificacion
+                     [tipoDoc]="voluntario.voluntario_tipo_doc || 'CEDULA'" [permitidos]="['CEDULA', 'PASAPORTE']" #idvol="identificacion" />
               <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-              <c-form-feedback [valid]="false">Ingrese la cédula</c-form-feedback>
+              <c-form-feedback [valid]="false">{{ idvol.error ? ('Cédula no válida: ' + idvol.error) : 'Ingrese la cédula' }}</c-form-feedback>
             </c-input-group>
           </c-col>
 

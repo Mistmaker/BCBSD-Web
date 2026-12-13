@@ -16,10 +16,11 @@ import {
 } from '../../models/mantenimiento.model';
 import { MantenimientoService } from '../../services/mantenimiento.service';
 import { porcentajeUsado } from '../contratos-lista/contratos-mantenimiento-lista.component';
+import { IdentificacionDirective } from '../../../core/identificacion.directive';
 
 @Component({
   selector: 'app-contrato-mantenimiento-form',
-  imports: [CommonModule, FormsModule, RouterLink, NgSelectComponent, NgLabelTemplateDirective, NgOptionTemplateDirective, RowComponent, ColComponent,
+  imports: [IdentificacionDirective, CommonModule, FormsModule, RouterLink, NgSelectComponent, NgLabelTemplateDirective, NgOptionTemplateDirective, RowComponent, ColComponent,
     CardComponent, CardHeaderComponent, CardBodyComponent, ButtonDirective, BadgeComponent, FormDirective, FormLabelDirective, FormControlDirective,
     FormSelectDirective, ProgressComponent],
   templateUrl: './contrato-mantenimiento-form.component.html'

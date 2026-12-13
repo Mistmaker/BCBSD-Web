@@ -423,9 +423,9 @@
                         <label cLabel class="required-label" for="cedula">Cedula</label>
                         <c-input-group class="has-validation">
                             <span cInputGroupText><i class="far fa-hashtag"></i></span>
-                            <input cFormControl id="cedula" name="cedula" [(ngModel)]="tmp_cedula" required type="text" />
+                            <input cFormControl id="cedula" name="cedula" [(ngModel)]="tmp_cedula" required type="text" appIdentificacion #idpac="identificacion" />
                             <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese el destino</c-form-feedback>
+                            <c-form-feedback [valid]="false">{{ idpac.error ? ('Identificación no válida: ' + idpac.error) : 'Ingrese la cédula' }}</c-form-feedback>
                         </c-input-group>
                     </c-col>
 

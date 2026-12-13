@@ -16,10 +16,12 @@ import { AuthService } from '../../auth/auth.service';
 import { OrdenesMovilizacionService } from '../../administrativo/services/ordenes-movilizacion.service';
 import { EstacionesModel } from '../models/estadisticas.model';
 import { IntervencionesService } from '../services/intervenciones.service';
+import { IdentificacionDirective } from '../../core/identificacion.directive';
+import { errorIdentificacion } from '../../core/identificacion';
 
 @Component({
   selector: 'app-aph-hoja-ruta-mantenimiento',
-  imports: [NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent, ReactiveFormsModule, FormsModule, CommonModule, RowComponent,
+  imports: [IdentificacionDirective, NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent, ReactiveFormsModule, FormsModule, CommonModule, RowComponent,
     ColComponent, CardComponent, CardHeaderComponent, CardBodyComponent, ButtonDirective, RouterLink, TextColorDirective, FormDirective,
     FormLabelDirective, FormControlDirective, FormFeedbackComponent, InputGroupComponent, InputGroupTextDirective, FormSelectDirective,
     TableDirective, ModalBodyComponent, ModalComponent, ModalFooterComponent, ModalHeaderComponent, ModalTitleDirective, ModalToggleDirective,
@@ -236,6 +238,11 @@ export class AphHojaRutaMantenimientoComponent {
   }
 
   agregarPaciente() {
+    const error = errorIdentificacion(this.tmp_cedula);
+    if (error) {
+      Swal.fire('Atención', 'Identificación del paciente: ' + error, 'warning');
+      return;
+    }
     let nuevoPaciente = new AphHojaRuta_pacientes();
     nuevoPaciente.fk_cie10 = this.tmp_cie10_id;
     let cod = this.cie10.find(c => c.cie_id === this.tmp_cie10_id)?.cie_codigo || '';

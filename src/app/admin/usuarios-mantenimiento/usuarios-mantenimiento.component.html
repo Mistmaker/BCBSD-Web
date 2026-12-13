@@ -44,6 +44,7 @@
                       <i class="fa-solid fa-magnifying-glass"></i>
                     </button>
                   </c-input-group>
+                  <small class="text-danger d-block" *ngIf="(validado || (datos.persona_doc_identidad?.length ?? 0) >= 10) && errorDoc">{{ errorDoc }}</small>
                   <small class="text-body-secondary">Si la persona ya está registrada (funcionario o no), se usan sus datos.</small>
                 </c-col>
                 <c-col md="5" class="d-flex align-items-end" *ngIf="buscando"><span><c-spinner size="sm"></c-spinner> Buscando...</span></c-col>

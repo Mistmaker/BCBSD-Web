@@ -73,6 +73,25 @@ describe('partes.model', () => {
     sinVehiculo.vehiculos = [new ParteVehiculoDetalle()];
     expect(validarParte(sinVehiculo, '2026-11-22')).toContain('Registre al menos un vehículo.');
   });
+
+  it('identificaciones: cédula o pasaporte válidos (como el API)', () => {
+    const p = parteValido();
+    const v = new ParteVictimaDetalle();
+    v.parte_victima_nombres = 'Ana';
+    v.parte_victima_tipo_identificacion = 'Cédula';
+    v.parte_victima_identificacion = '1712345670';
+    p.victimas = [v];
+    p.parte_entregado_identificacion = '123';
+    const errores = validarParte(p, '2026-11-22');
+    expect(errores).toContain('Identificación de la víctima (fila 1): el dígito verificador de la cédula no corresponde');
+    expect(errores.some(e => e.startsWith('Identificación de quien recibe el parte:'))).toBeTrue();
+    v.parte_victima_identificacion = '1712345675';
+    p.parte_entregado_identificacion = '';
+    expect(validarParte(p, '2026-11-22').filter(e => e.startsWith('Identificación'))).toEqual([]);
+    v.parte_victima_tipo_identificacion = 'Sin documento';
+    v.parte_victima_identificacion = '';
+    expect(validarParte(p, '2026-11-22').filter(e => e.startsWith('Identificación'))).toEqual([]);
+  });
 });
 
 describe('partes de auxilio e incendio', () => {
