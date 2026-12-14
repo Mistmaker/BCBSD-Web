@@ -20,6 +20,11 @@ Cada vez que se crea un componente con ruta nueva, o una acción que deba restri
    Administración > Usuarios > Privilegios (el menú se arma con lo asignado). Los administradores (parámetro
    `SIS_ADMINISTRADORES`, nunca un usuario_id fijo) reciben todo con la última sección de `script-3.sql`.
 
+## Sistema anterior (referencia)
+
+Inventario de pantallas, tablas y reglas del sistema anterior (AngularJS, repositorio privado `Mistmaker/BCBSD-Legado`)
+en `docs/legado/` del API. Revisarlo antes de crear una pantalla que ya existía allí.
+
 ## Convenciones
 
 - Componentes standalone con `loadComponent`. Modelos en `models/`, servicios en `services/` (con `environment.API_URL`).
