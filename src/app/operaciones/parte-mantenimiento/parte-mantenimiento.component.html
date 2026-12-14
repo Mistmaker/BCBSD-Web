@@ -117,7 +117,7 @@
               </c-col>
               <c-col md="8">
                 <label cLabel for="fk_personal_despacho_id">Responsable de despacho</label>
-                <ng-select id="fk_personal_despacho_id" name="fk_personal_despacho_id" [items]="cat?.personal ?? []" bindLabel="nombre"
+                <ng-select id="fk_personal_despacho_id" name="fk_personal_despacho_id" [items]="personalOperativo" bindLabel="nombre"
                            bindValue="personal_id" [(ngModel)]="parte.fk_personal_despacho_id" placeholder="Buscar personal..."
                            [searchFn]="buscarPersonal" [readonly]="soloLectura">
                   <ng-template ng-option-tmp let-item="item">
