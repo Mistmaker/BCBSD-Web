@@ -11,7 +11,7 @@ import Swal from 'sweetalert2';
 import * as L from 'leaflet';
 import {
   ajustarPorTipo, alternarCausa, alternarEnTexto, alternarId, alternarTipoAuxilio, BLOQUES_RECURSOS, CAUSA_AUXILIO, GuardiaParte, listaTexto,
-  personalParaParte, vehiculosDeEstacion, CatalogosParte, CAUSA_INCENDIO, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausaPara,
+  personalParaParte, soloOperativos, vehiculosDeEstacion, CatalogosParte, CAUSA_INCENDIO, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausaPara,
   esIncendioForestal, fechaHoraAviso, incendioRequiereCausa, kmRecorridos, minutosRespuesta,
   ParteCausaDetalle, ParteFallecidoDetalle, ParteModel, PartePersonaAsistidaDetalle, PartePersonalDetalle, ParteRecursoDetalle,
   ParteTipoAuxilioDetalle, ParteVehiculoDetalle, ParteVictimaDetalle, PersonalCatalogo, PROPIEDADES, RecursoCatalogo, ROL_MANDO, ROLES_PERSONAL,
@@ -117,7 +117,12 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
   private grupoAutomatico = true;
   verTodosVehiculos = false;
   /** Personal: primero el pelotón de guardia, luego la estación, otras unidades y quien no está en el distributivo */
-  get personalOrdenado() { return personalParaParte(this.cat?.personal ?? [], this.parte.fk_estacion_id, this.parte.fk_peloton_id); }
+  get personalOrdenado() { return personalParaParte(this.personalOperativo, this.parte.fk_estacion_id, this.parte.fk_peloton_id); }
+
+  /** Solo personal operativo (más quien ya figura en el parte); el administrativo no participa en el parte */
+  get personalOperativo() {
+    return soloOperativos(this.cat?.personal ?? [], [this.parte.fk_personal_despacho_id, ...this.parte.personal.map(x => x.fk_personal_id)]);
+  }
   get vehiculosVisibles() { return vehiculosDeEstacion(this.cat?.vehiculos ?? [], this.parte.fk_estacion_id, this.verTodosVehiculos); }
 
   /** Consulta el pelotón que estaba de guardia en la estación a la hora del aviso */

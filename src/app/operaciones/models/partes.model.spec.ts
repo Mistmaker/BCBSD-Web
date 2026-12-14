@@ -1,5 +1,5 @@
 import {
-  ajustarPorTipo, alternarCausa, alternarEnTexto, alternarId, alternarTipoAuxilio, listaTexto, PersonalCatalogo, personalParaParte, VehiculoCatalogo, vehiculosDeEstacion, CatalogosParte, clasificacionesCausaPara, esIncendioForestal, incendioRequiereCausa, ParteCausaDetalle, ParteVictimaDetalle, validarPorTipo,
+  ajustarPorTipo, alternarCausa, alternarEnTexto, alternarId, alternarTipoAuxilio, listaTexto, PersonalCatalogo, personalParaParte, soloOperativos, VehiculoCatalogo, vehiculosDeEstacion, CatalogosParte, clasificacionesCausaPara, esIncendioForestal, incendioRequiereCausa, ParteCausaDetalle, ParteVictimaDetalle, validarPorTipo,
   causasDe, clasificacionesAuxilio, fechaHoraAviso, idTipoAuxilio, kmRecorridos, minutosRespuesta, ParteModel, ParteTipoAuxilioDetalle,
   ParteVehiculoDetalle, PartePersonalDetalle, ROL_MANDO, subclasificacionesAuxilio, TipoAuxilioCatalogo, usosAuxilio, validarParte
 } from './partes.model';
@@ -205,5 +205,17 @@ describe('partes de auxilio e incendio', () => {
     i.causas = [causa('Incendio', 'Eléctrica'), causa('Incendio', 'Descuido')];
     expect(validarPorTipo(i, cat)).toEqual([], 'varias causas de incendio');
   });
-});
 
+  describe('soloOperativos', () => {
+    const p = (id: number, modalidad: string | null) => ({ personal_id: id, nombre: 'P' + id, persona_apellidos: '', persona_nombres: '',
+      persona_doc_identidad: '', puesto_nombre: null, fk_estacion_id: null, puesto_modalidad: modalidad }) as PersonalCatalogo;
+
+    it('deja solo el personal operativo', () => {
+      expect(soloOperativos([p(1, 'OPERATIVO'), p(2, 'ADMINISTRATIVO'), p(3, null)]).map(x => x.personal_id)).toEqual([1]);
+    });
+
+    it('conserva al administrativo que ya figura en el parte', () => {
+      expect(soloOperativos([p(1, 'OPERATIVO'), p(2, 'ADMINISTRATIVO'), p(3, 'ADMINISTRATIVO')], [2, null]).map(x => x.personal_id)).toEqual([1, 2]);
+    });
+  });
+});

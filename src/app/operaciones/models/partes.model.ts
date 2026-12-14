@@ -228,6 +228,8 @@ export interface VehiculoCatalogo { vehiculo_id: number; vehiculo_placa: string;
 export interface PersonalCatalogo {
   personal_id: number; nombre: string; persona_apellidos: string; persona_nombres: string; persona_doc_identidad: string;
   puesto_nombre: string | null; fk_estacion_id: number | null;
+  /** OPERATIVO o ADMINISTRATIVO (modalidad del puesto) */
+  puesto_modalidad?: string | null;
   /** Unidad y pelotón del distributivo activo (null si no está en el distributivo) */
   dist_estacion_id?: number | null; dist_estacion?: string | null; dist_peloton_id?: number | null; dist_peloton?: string | null;
   /** Grupo para el selector (pelotón de guardia, estación, otras unidades...) */
@@ -377,6 +379,15 @@ export function personalParaParte(personal: PersonalCatalogo[], estacionId: numb
     .map(x => ({ x, g: grupo(x) }))
     .sort((a, b) => a.g[0] - b.g[0] || a.x.nombre.localeCompare(b.x.nombre))
     .map(({ x, g }) => ({ ...x, grupo: g[1] }));
+}
+
+/**
+ * Personal que se puede elegir en el parte: solo el OPERATIVO. Quien ya figura en el parte (ids de `conservar`) se mantiene
+ * aunque sea administrativo, para no dejar en blanco un parte registrado antes.
+ */
+export function soloOperativos(personal: PersonalCatalogo[], conservar: (number | null | undefined)[] = []): PersonalCatalogo[] {
+  const ya = new Set(conservar.filter(x => x != null).map(Number));
+  return personal.filter(x => (x.puesto_modalidad ?? '').toUpperCase() === 'OPERATIVO' || ya.has(Number(x.personal_id)));
 }
 
 /**
