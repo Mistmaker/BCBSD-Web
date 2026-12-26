@@ -11,7 +11,7 @@ import Swal from 'sweetalert2';
 import * as L from 'leaflet';
 import {
   ajustarPorTipo, alternarCausa, alternarEnTexto, alternarId, alternarTipoAuxilio, BLOQUES_RECURSOS, CAUSA_AUXILIO, GuardiaParte, listaTexto,
-  personalParaParte, soloOperativos, vehiculosDeEstacion, CatalogosParte, CAUSA_INCENDIO, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausaPara,
+  colorEstadoParte, personalParaParte, soloOperativos, vehiculosDeEstacion, CatalogosParte, CAUSA_INCENDIO, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausaPara,
   esIncendioForestal, fechaHoraAviso, incendioRequiereCausa, kmRecorridos, minutosRespuesta,
   ParteCausaDetalle, ParteFallecidoDetalle, ParteModel, PartePersonaAsistidaDetalle, PartePersonalDetalle, ParteRecursoDetalle,
   ParteTipoAuxilioDetalle, ParteVehiculoDetalle, ParteVictimaDetalle, PersonalCatalogo, PROPIEDADES, RecursoCatalogo, ROL_MANDO, ROLES_PERSONAL,
@@ -57,6 +57,9 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
   customStylesValidated = false;
   isLoading = false;
   isSaving = false;
+  /** Llegó como encabezado de despacho y falta completarlo */
+  pendiente = false;
+  readonly colorEstado = colorEstadoParte;
   private map?: L.Map;
   private marker?: L.Marker;
   private capaMapa?: L.TileLayer;
@@ -224,6 +227,14 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
         next: (data) => {
           this.parte = Object.assign(new ParteModel(), data);
           this.normalizar();
+          // Encabezado de despacho: al guardarlo completo pasa a REGISTRADO (o FINALIZADO si se elige)
+          this.pendiente = this.parte.parte_estado === 'PENDIENTE';
+          if (this.pendiente) {
+            if (!this.soloLectura) this.parte.parte_estado = 'REGISTRADO';
+            if (!this.parte.personal.length) this.agregarPersonal(ROL_MANDO);
+            if (!this.parte.vehiculos.length) this.agregarVehiculo();
+            this.consultarGuardia();
+          }
           this.cargarCantones(this.parte.parte_provincia, false);
           this.cargarParroquias(this.parte.parte_canton, false);
           this.updateMarkerFromCoordinates();
