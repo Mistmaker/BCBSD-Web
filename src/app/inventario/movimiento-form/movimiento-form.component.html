@@ -1,0 +1,74 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <div><strong>{{ m.documento_id ? m.documento_tipo + ' ' + m.documento_codigo : 'Nuevo: ' + m.documento_tipo }}</strong> <c-badge *ngIf="m.documento_id" class="ms-2" [color]="colorEstado(m.documento_estado)">{{ m.documento_estado }}</c-badge></div>
+    <div class="d-flex gap-1">
+      <button *ngIf="m.documento_id" cButton color="light" size="sm" (click)="imprimir()">Imprimir acta</button>
+      <button *ngIf="puedeAnular && m.documento_estado !== 'ANULADO'" cButton color="light" size="sm" (click)="anular()">Anular</button>
+      <a cButton color="light" size="sm" routerLink="../">Volver</a>
+    </div>
+  </c-card-header>
+  <c-card-body>
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+    <c-alert color="secondary" *ngIf="m.documento_estado === 'ANULADO'">Anulado por {{ m.usuario_anula }}: {{ m.documento_anulado_motivo }}</c-alert>
+    <form *ngIf="!cargando && !noEncontrado" (ngSubmit)="guardar(true)" novalidate>
+      <fieldset [disabled]="!puedeEditar">
+        <c-row class="g-3">
+          <c-col md="3"><label cLabel for="fecha">Fecha</label><input cFormControl type="date" id="fecha" name="fecha" [(ngModel)]="m.documento_fecha" required /></c-col>
+          <c-col md="4" *ngIf="sale"><label cLabel for="origen">Sale de</label><select cSelect id="origen" name="origen" [(ngModel)]="m.fk_bodega_origen_id" (ngModelChange)="cargarExistencias()" required>
+            <option [ngValue]="null">Seleccione la bodega...</option><option *ngFor="let b of cat.bodegas" [ngValue]="b.bodega_id">{{ b.bodega_nombre }}</option></select></c-col>
+          <c-col md="4" *ngIf="entra"><label cLabel for="destino">{{ m.documento_tipo === 'AJUSTE' ? 'Bodega que se contó' : 'Entra a' }}</label>
+            <select cSelect id="destino" name="destino" [(ngModel)]="m.fk_bodega_destino_id" (ngModelChange)="m.documento_tipo === 'AJUSTE' && cargarExistencias()" required>
+            <option [ngValue]="null">Seleccione la bodega...</option><option *ngFor="let b of cat.bodegas" [ngValue]="b.bodega_id">{{ b.bodega_nombre }}</option></select></c-col>
+          <c-col md="5" *ngIf="m.documento_tipo === 'INGRESO' || m.documento_tipo === 'EGRESO'"><label cLabel for="motivo">Motivo</label>
+            <ng-select labelForId="motivo" name="motivo" [items]="motivos" bindLabel="motivo_nombre" [(ngModel)]="motivo" (ngModelChange)="alElegirMotivo($event)" [addTag]="nuevoMotivo" addTagText="Agregar motivo:" [readonly]="!puedeEditar"
+                       placeholder="Elija o escriba un motivo..." required></ng-select></c-col>
+          <c-col md="4"><label cLabel for="referencia">N.º de comprobante</label><input cFormControl id="referencia" name="referencia" [(ngModel)]="m.documento_referencia" [required]="!!motivo?.motivo_pide_referencia" placeholder="Egreso, factura, acta..." /></c-col>
+        </c-row>
+
+        <div class="d-flex justify-content-between align-items-center border-bottom mt-4 mb-2 pb-1"><strong>Productos</strong>
+          <div class="d-flex gap-1" *ngIf="puedeEditar"><button *ngIf="m.documento_tipo === 'AJUSTE'" cButton type="button" color="secondary" variant="outline" size="sm" [disabled]="!existencias.length" (click)="cargarConteo()">Cargar existencias para contar</button>
+            <button cButton type="button" color="primary" size="sm" (click)="agregar()">Agregar producto</button></div></div>
+        <div class="table-responsive" style="overflow: visible;">
+          <table cTable small class="align-middle">
+            <thead><tr><th style="min-width: 280px;">Producto</th><th style="min-width: 260px;">Lote y caducidad</th><th class="text-end" *ngIf="(sale || m.documento_tipo === 'AJUSTE') && puedeEditar">Hay</th><th style="width: 130px;">{{ m.documento_tipo === 'AJUSTE' ? 'Contado' : 'Cantidad' }}</th>
+              <th style="width: 140px;" *ngIf="conCosto">Costo unitario</th><th class="text-end" *ngIf="conCosto">Total</th><th *ngIf="puedeEditar"></th></tr></thead>
+            <tbody>
+              <tr *ngFor="let l of m.detalle; let i = index">
+                <td><ng-select *ngIf="puedeEditar; else soloNombre" [name]="'p' + i" [items]="productos" bindLabel="etiqueta" bindValue="producto_id" [(ngModel)]="l.fk_producto_id" (change)="alElegirProducto(l)" placeholder="Buscar producto..."
+                               [attr.aria-label]="'Producto ' + (i + 1)"></ng-select><ng-template #soloNombre>{{ l.producto_codigo }} · {{ nombre(l) }}</ng-template></td>
+                <td><ng-container *ngIf="controlaLote(l); else sinLote">
+                  <select *ngIf="sale && puedeEditar" cSelect [name]="'l' + i" [(ngModel)]="l.fk_lote_id" [attr.aria-label]="'Lote ' + (i + 1)"><option [ngValue]="null">Seleccione el lote...</option>
+                    <option *ngFor="let x of l.lotes" [ngValue]="x.lote_id">{{ x.lote_codigo }} · {{ x.lote_caducidad }} · hay {{ x.cantidad }}{{ x.aviso === 'CADUCADO' ? ' · CADUCADO' : '' }}</option></select>
+                  <div class="d-flex gap-1" *ngIf="!sale && puedeEditar && !l.fk_lote_id"><input cFormControl [name]="'lc' + i" [(ngModel)]="l.lote_codigo" placeholder="Lote" [attr.aria-label]="'Lote ' + (i + 1)" />
+                    <input cFormControl type="date" [name]="'lf' + i" [(ngModel)]="l.lote_caducidad" [attr.aria-label]="'Caducidad ' + (i + 1)" /></div>
+                  <span *ngIf="!puedeEditar || (!sale && l.fk_lote_id)">{{ l.lote_codigo }} · {{ l.lote_caducidad }}</span>
+                </ng-container><ng-template #sinLote><small class="text-body-secondary">{{ l.fk_producto_id ? 'No aplica' : '' }}</small></ng-template></td>
+                <td class="text-end" *ngIf="(sale || m.documento_tipo === 'AJUSTE') && puedeEditar">{{ disponible(l) }}</td>
+                <td><input cFormControl type="number" min="0" step="any" [name]="'c' + i" [(ngModel)]="l.detalle_cantidad" [attr.aria-label]="'Cantidad ' + (i + 1)" /></td>
+                <td *ngIf="conCosto"><input cFormControl type="number" min="0" step="any" [name]="'k' + i" [(ngModel)]="l.detalle_costo" [attr.aria-label]="'Costo ' + (i + 1)" /></td>
+                <td class="text-end" *ngIf="conCosto">{{ (l.detalle_cantidad || 0) * (l.detalle_costo || 0) | number:'1.2-2' }}</td>
+                <td class="text-end" *ngIf="puedeEditar"><button cButton type="button" color="danger" variant="outline" size="sm" (click)="m.detalle.splice(i, 1)" [attr.aria-label]="'Quitar producto ' + (i + 1)">Quitar</button></td>
+              </tr>
+            </tbody>
+            <tfoot *ngIf="conCosto"><tr><th colspan="4" class="text-end">Total</th><th class="text-end">{{ total | number:'1.2-2' }}</th><th *ngIf="puedeEditar"></th></tr></tfoot>
+          </table>
+        </div>
+
+        <c-row class="g-3 mt-1">
+          <c-col md="3"><label cLabel for="entrega">Entrega</label><input cFormControl id="entrega" name="entrega" list="personal" [(ngModel)]="m.entrega_nombre" (change)="alElegirPersona('entrega', m.entrega_nombre ?? '')" placeholder="Nombre" /></c-col>
+          <c-col md="3"><label cLabel for="entregac">Cargo de quien entrega</label><input cFormControl id="entregac" name="entregac" [(ngModel)]="m.entrega_cargo" /></c-col>
+          <c-col md="3"><label cLabel for="recibe">Recibe</label><input cFormControl id="recibe" name="recibe" list="personal" [(ngModel)]="m.recibe_nombre" (change)="alElegirPersona('recibe', m.recibe_nombre ?? '')" placeholder="Nombre" /></c-col>
+          <c-col md="3"><label cLabel for="recibec">Cargo de quien recibe</label><input cFormControl id="recibec" name="recibec" [(ngModel)]="m.recibe_cargo" /></c-col>
+          <datalist id="personal"><option *ngFor="let p of cat.personal" [value]="p.nombre">{{ p.cargo }}</option></datalist>
+          <c-col md="12"><label cLabel for="obs">Observaciones</label><textarea cFormControl id="obs" name="obs" rows="2" [(ngModel)]="m.documento_observaciones" [required]="m.documento_tipo === 'AJUSTE'"></textarea></c-col>
+        </c-row>
+      </fieldset>
+      <c-alert color="danger" class="mt-3" *ngIf="errores.length"><ul class="mb-0"><li *ngFor="let e of errores">{{ e }}</li></ul></c-alert>
+      <div class="d-flex gap-2 mt-3" *ngIf="puedeEditar">
+        <button cButton type="submit" color="primary" [disabled]="guardando">Guardar y confirmar</button>
+        <button cButton type="button" color="secondary" variant="outline" [disabled]="guardando" (click)="guardar(false)">Guardar borrador</button>
+      </div>
+      <p class="small text-body-secondary mt-3 mb-0" *ngIf="m.documento_id">Registró {{ m.usuario_registra }}<span *ngIf="m.usuario_confirma"> · Confirmó {{ m.usuario_confirma }} el {{ m.documento_confirmado | date:'dd/MM/yyyy HH:mm' }}</span></p>
+    </form>
+  </c-card-body>
+</c-card>
