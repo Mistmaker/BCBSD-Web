@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { Bodega, CatalogosInventario, Existencia, Kardex, Movimiento, movimientoParaGuardar, Producto } from '../models/inventario.model';
+import { Bodega, CambioEgreso, CatalogosInventario, EgresoGeneral, Existencia, Kardex, Movimiento, movimientoParaGuardar, Producto } from '../models/inventario.model';
 
 type Respuesta = { msg: string; id: number; codigo?: string };
 
@@ -30,6 +30,11 @@ export class InventarioService {
   getMovimiento(id: number) { return this.http.get<Movimiento>(`${this.url}/getMovimientos.php`, { params: { id } }); }
   guardarMovimiento(m: Movimiento, confirmar: boolean) { return this.guardar('setMovimiento.php', movimientoParaGuardar(m, confirmar), !!m.documento_id); }
   anular(documento_id: number, motivo: string) { return this.http.put<Respuesta>(`${this.url}/setMovimiento.php`, { documento_id, accion: 'ANULAR', motivo }); }
+  getEgresosGenerales(filtro: { desde?: string; hasta?: string; buscar?: string }) {
+    return this.http.get<{ egresos: EgresoGeneral[]; cambios: CambioEgreso[] }>(`${this.url}/getEgresosGenerales.php`, { params: parametros(filtro) });
+  }
+  getEgresoGeneral(id: number) { return this.http.get<EgresoGeneral>(`${this.url}/getEgresosGenerales.php`, { params: { id } }); }
+  registrarEgreso(cuerpo: object) { return this.http.post<Respuesta>(`${this.url}/setEgresoGeneral.php`, cuerpo); }
   urlActa(id: number): string { return `${environment.API_URL}/reportes/inventario/movimiento.php?id=${id}`; }
 
   private guardar(archivo: string, cuerpo: object, editar: boolean) {

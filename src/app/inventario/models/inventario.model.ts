@@ -147,3 +147,61 @@ export function movimientoParaGuardar(m: Movimiento, confirmar: boolean): object
   return { ...m, confirmar, detalle: m.detalle.map(({ fk_producto_id, fk_lote_id, lote_codigo, lote_caducidad, detalle_cantidad, detalle_costo }) =>
     ({ fk_producto_id, fk_lote_id, lote_codigo, lote_caducidad, detalle_cantidad, detalle_costo })) };
 }
+
+// ---- Egresos de la bodega general (sistema administrativo financiero) ----
+export interface EgresoGeneral {
+  egreso_id: number; fecha: string; comprobante: string; estado: string; detalle: string | null; documento: string | null; departamento: string | null;
+  documento_id: number | null; documento_codigo: string | null; lineas?: LineaEgreso[];
+}
+export interface CambioEgreso { documento_id: number; documento_codigo: string; cambios: string[]; }
+export class Recibido { cantidad: number | null = null; lote_codigo: string | null = null; lote_caducidad: string | null = null; }
+export interface LineaEgreso {
+  linea_id: number; externo_id: number; nombre: string; codigo: string | null; unidad: string | null; cantidad: number; costo: number;
+  producto_id: number | null; factor: number;
+  /** Solo en el formulario */
+  recibido?: Recibido[]; nuevo?: Producto | null;
+}
+export class RecepcionEgreso {
+  egreso_id: number | null = null;
+  fk_bodega_destino_id: number | null = null;
+  documento_fecha = new Movimiento().documento_fecha;
+  entrega_nombre: string | null = null; entrega_cargo: string | null = null; recibe_nombre: string | null = null; recibe_cargo: string | null = null;
+  documento_observaciones: string | null = null;
+  lineas: LineaEgreso[] = [];
+}
+
+const redondear = (n: number, d: number) => Math.round((n + Number.EPSILON) * 10 ** d) / 10 ** d;
+/** Lo que debería llegar, en unidades del catálogo */
+export function esperado(l: LineaEgreso): number { return redondear(l.cantidad * Number(l.factor || 0), 3); }
+export function costoUnitario(l: LineaEgreso): number { return Number(l.factor) > 0 ? redondear(l.costo / Number(l.factor), 6) : 0; }
+export function totalRecibido(l: LineaEgreso): number { return redondear((l.recibido ?? []).reduce((s, r) => s + Number(r.cantidad ?? 0), 0), 3); }
+
+export function llevaLote(l: LineaEgreso, productos: ProductoLista[]): boolean {
+  return l.nuevo ? l.nuevo.producto_controla_lote : productos.find(p => p.producto_id === l.producto_id)?.producto_controla_lote ?? false;
+}
+
+export function erroresRecepcion(r: RecepcionEgreso, productos: ProductoLista[]): string[] {
+  const e: string[] = [];
+  if (!r.fk_bodega_destino_id) e.push('Seleccione la bodega que recibe.');
+  let falta = false;
+  for (const l of r.lineas) {
+    if (!l.producto_id && !l.nuevo) { e.push(`${l.nombre}: elija el producto del catálogo.`); continue; }
+    if (l.nuevo && (!l.nuevo.producto_codigo.trim() || !l.nuevo.producto_nombre.trim())) e.push(`${l.nombre}: complete el código y el nombre del producto nuevo.`);
+    if (!(Number(l.factor) > 0)) { e.push(`${l.nombre}: indique cuántas unidades trae.`); continue; }
+    const recibido = l.recibido ?? [];
+    if (recibido.some(x => x.cantidad === null || (x.cantidad as unknown) === '' || Number(x.cantidad) < 0)) { e.push(`${l.nombre}: ingrese la cantidad recibida (0 si no llegó).`); continue; }
+    if (llevaLote(l, productos) && recibido.some(x => Number(x.cantidad) > 0 && (!(x.lote_codigo ?? '').trim() || !x.lote_caducidad))) e.push(`${l.nombre}: ingrese el lote y la caducidad.`);
+    if (totalRecibido(l) > esperado(l)) e.push(`${l.nombre}: recibió ${totalRecibido(l)} y el egreso es por ${esperado(l)}.`);
+    if (totalRecibido(l) < esperado(l)) falta = true;
+  }
+  if (r.lineas.length && r.lineas.every(l => totalRecibido(l) === 0)) e.push('No hay ningún producto recibido.');
+  if (falta && !(r.documento_observaciones ?? '').trim()) e.push('Explique en observaciones por qué no llegó todo.');
+  return e;
+}
+
+/** Cuerpo para el API: cantidades y costos del egreso los toma el API del otro sistema */
+export function recepcionParaGuardar(r: RecepcionEgreso, productos: ProductoLista[]): object {
+  return { ...r, lineas: r.lineas.map(l => ({
+    linea_id: l.linea_id, producto_id: l.nuevo ? null : l.producto_id, nuevo: l.nuevo ?? null, factor: l.factor,
+    recibido: (l.recibido ?? []).map(x => llevaLote(l, productos) ? x : { cantidad: x.cantidad }) })) };
+}

@@ -1,4 +1,5 @@
-import { CatalogosInventario, disponible, erroresMovimiento, Existencia, LineaMovimiento, Movimiento, movimientoParaGuardar, nombreProducto, totalMovimiento } from './inventario.model';
+import { CatalogosInventario, costoUnitario, disponible, erroresMovimiento, erroresRecepcion, esperado, Existencia, LineaEgreso, LineaMovimiento, Movimiento, movimientoParaGuardar, nombreProducto,
+  RecepcionEgreso, recepcionParaGuardar, totalMovimiento } from './inventario.model';
 
 const linea = (x: Partial<LineaMovimiento>) => Object.assign(new LineaMovimiento(), x);
 const mov = (x: Partial<Movimiento>) => Object.assign(new Movimiento(new Date(2026, 11, 26)), x);
@@ -36,5 +37,19 @@ describe('inventario.model', () => {
     expect(totalMovimiento(m)).toBeCloseTo(3.35, 1);
     expect(nombreProducto({ producto_nombre: 'SUERO', producto_presentacion: '500 ML', producto_concentracion: null })).toBe('SUERO · 500 ML');
     expect((movimientoParaGuardar(m, true) as any).detalle[0].lotes).toBeUndefined();
+  });
+
+  it('egreso de la bodega general: unidades, lote y diferencias', () => {
+    const l = { linea_id: 1, nombre: 'GUANTES', cantidad: 2, costo: 5, factor: 100, producto_id: 2, recibido: [{ cantidad: 200, lote_codigo: 'x', lote_caducidad: null }] } as LineaEgreso;
+    const r = Object.assign(new RecepcionEgreso(), { egreso_id: 1, fk_bodega_destino_id: 1, lineas: [l] });
+    expect([esperado(l), costoUnitario(l)]).toEqual([200, 0.05]);
+    expect(erroresRecepcion(r, cat.productos)).toEqual([]);
+    expect((recepcionParaGuardar(r, cat.productos) as any).lineas[0].recibido).toEqual([{ cantidad: 200 }]);
+    l.recibido![0].cantidad = 201;
+    expect(erroresRecepcion(r, cat.productos)[0]).toContain('el egreso es por 200');
+    l.recibido![0].cantidad = 150;
+    expect(erroresRecepcion(r, cat.productos)).toEqual(['Explique en observaciones por qué no llegó todo.']);
+    l.producto_id = 1; r.documento_observaciones = 'Faltó';
+    expect(erroresRecepcion(r, cat.productos)).toEqual(['GUANTES: ingrese el lote y la caducidad.']);
   });
 });

@@ -19,6 +19,10 @@ const routes: Routes = [
     path: 'movimientos/:id', loadComponent: () => import('./movimiento-form/movimiento-form.component').then(m => m.MovimientoFormComponent),
     data: { permiso: 'INV_MOVIMIENTOS', title: 'Movimiento de inventario' }, canActivate
   },
+  {
+    path: 'egresos-generales', loadComponent: () => import('./egresos-generales/egresos-generales.component').then(m => m.EgresosGeneralesComponent),
+    data: { permiso: 'INV_EGRESO_IMPORTAR', title: 'Egresos de la bodega general' }, canActivate
+  },
   { path: 'kardex', loadComponent: () => import('./kardex/kardex.component').then(m => m.KardexComponent), data: { permiso: 'INV_KARDEX', title: 'Kardex' }, canActivate },
   {
     path: 'productos', loadComponent: () => import('./productos/productos.component').then(m => m.ProductosComponent),
