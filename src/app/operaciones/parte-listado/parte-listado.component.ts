@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { BadgeComponent, ButtonDirective, CardBodyComponent, CardComponent, CardHeaderComponent, ColComponent, FormControlDirective,
   FormLabelDirective, FormSelectDirective, RowComponent, SpinnerComponent, TableDirective } from '@coreui/angular';
 import { ParteService, FiltroPartes } from '../services/parte.service';
-import { CatalogosParte, fechaISO, ParteResumen, TIPOS_PARTE } from '../models/partes.model';
+import { CatalogosParte, colorEstadoParte, fechaISO, ParteResumen, TIPOS_PARTE } from '../models/partes.model';
 import { AuthService } from '../../auth/auth.service';
 import { PdfService } from '../../core/pdf.service';
 
@@ -48,7 +48,11 @@ export class ParteListadoComponent implements OnInit {
     this.pdf.abrir(this.servicio.urlPdf(p.parte_id));
   }
 
-  colorEstado(estado: string): string {
-    return estado === 'ANULADO' ? 'dark' : estado === 'FINALIZADO' ? 'success' : 'warning';
+  readonly colorEstado = colorEstadoParte;
+
+  /** Encabezados creados por despacho que aún nadie completa, de cualquier fecha */
+  verPendientes(): void {
+    this.filtro = { ...this.filtro, desde: '', hasta: '', estado: 'PENDIENTE' };
+    this.cargarDatos();
   }
 }

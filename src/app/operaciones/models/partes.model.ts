@@ -102,6 +102,8 @@ export class ParteModel {
   parte_entregado_identificacion = '';
   parte_fecha_entrega = '';
 
+  /** Solo lectura: quién intervino en cada paso */
+  historial?: PasoHistorial[];
   personal: PartePersonalDetalle[] = [];
   vehiculos: ParteVehiculoDetalle[] = [];
   tipos_auxilio: ParteTipoAuxilioDetalle[] = [];
@@ -116,6 +118,64 @@ export class ParteModel {
   constructor(hoy = new Date()) {
     this.parte_fecha = fechaISO(hoy);
   }
+}
+
+/** Un paso del parte: quién intervino, cuándo y qué hizo (nombre y cargo de ese momento) */
+export interface PasoHistorial {
+  historial_id: number; historial_fecha: string; historial_accion: string; historial_estado_anterior: string | null; historial_estado_nuevo: string | null;
+  historial_detalle: string | null; usuario_nombre: string | null; usuario_cargo: string | null;
+}
+
+/** Color del estado en el listado, el parte y el despacho */
+export function colorEstadoParte(estado: string): string {
+  return ({ PENDIENTE: 'danger', FINALIZADO: 'success', ANULADO: 'dark' } as Record<string, string>)[estado] ?? 'warning';
+}
+
+/** Encabezado que crea el despachador; lo completa quien atendió la emergencia */
+export class EncabezadoParte {
+  parte_id: number | null = null;
+  parte_numero?: string;
+  parte_tipo = 'AUXILIO';
+  fk_estacion_id: number | null = null;
+  parte_fecha: string;
+  parte_hora_aviso: string;
+  parte_forma_aviso: string | null = null;
+  parte_codigo_salida: string | null = null;
+  parte_provincia: number | null = null;
+  parte_canton: number | null = null;
+  parte_parroquia: number | null = null;
+  parte_calle_principal: string | null = null;
+  parte_calle_secundaria: string | null = null;
+  parte_sector: string | null = null;
+  parte_referencia: string | null = null;
+  parte_telefono: string | null = null;
+  parte_informacion_alertante: string | null = null;
+  vehiculos: number[] = [];
+  constructor(ahora = new Date()) {
+    this.parte_fecha = fechaISO(ahora);
+    this.parte_hora_aviso = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+  }
+}
+
+/** Fila del listado de despacho */
+export interface DespachoResumen extends EncabezadoParte {
+  parte_id: number; parte_numero: string; parte_estado: string; estacion_nombre: string | null; parte_direccion: string | null;
+  despachado_por: string | null; completado_por: string | null; unidades: string | null;
+}
+
+export interface CatalogosDespacho {
+  estaciones: { estacion_id: number; estacion_nombre: string }[]; vehiculos: VehiculoCatalogo[]; formas_aviso: string[];
+  ubicacion: { provincia: number; canton: number; parroquia: number } | null;
+}
+
+export function erroresEncabezado(e: EncabezadoParte, hoy = fechaISO(new Date())): string[] {
+  const r: string[] = [];
+  if (!e.fk_estacion_id) r.push('Seleccione la estación.');
+  if (!e.parte_fecha) r.push('Indique la fecha.');
+  else if (e.parte_fecha > hoy) r.push('La fecha no puede ser futura.');
+  if (!e.parte_hora_aviso) r.push('Indique la hora del aviso.');
+  if (!(e.parte_calle_principal ?? '').trim()) r.push('Ingrese la dirección de la emergencia.');
+  return r;
 }
 
 export class PartePersonalDetalle {
@@ -228,6 +288,8 @@ export interface VehiculoCatalogo { vehiculo_id: number; vehiculo_placa: string;
 export interface PersonalCatalogo {
   personal_id: number; nombre: string; persona_apellidos: string; persona_nombres: string; persona_doc_identidad: string;
   puesto_nombre: string | null; fk_estacion_id: number | null;
+  /** OPERATIVO o ADMINISTRATIVO (modalidad del puesto) */
+  puesto_modalidad?: string | null;
   /** Unidad y pelotón del distributivo activo (null si no está en el distributivo) */
   dist_estacion_id?: number | null; dist_estacion?: string | null; dist_peloton_id?: number | null; dist_peloton?: string | null;
   /** Grupo para el selector (pelotón de guardia, estación, otras unidades...) */
@@ -377,6 +439,15 @@ export function personalParaParte(personal: PersonalCatalogo[], estacionId: numb
     .map(x => ({ x, g: grupo(x) }))
     .sort((a, b) => a.g[0] - b.g[0] || a.x.nombre.localeCompare(b.x.nombre))
     .map(({ x, g }) => ({ ...x, grupo: g[1] }));
+}
+
+/**
+ * Personal que se puede elegir en el parte: solo el OPERATIVO. Quien ya figura en el parte (ids de `conservar`) se mantiene
+ * aunque sea administrativo, para no dejar en blanco un parte registrado antes.
+ */
+export function soloOperativos(personal: PersonalCatalogo[], conservar: (number | null | undefined)[] = []): PersonalCatalogo[] {
+  const ya = new Set(conservar.filter(x => x != null).map(Number));
+  return personal.filter(x => (x.puesto_modalidad ?? '').toUpperCase() === 'OPERATIVO' || ya.has(Number(x.personal_id)));
 }
 
 /**

@@ -1,0 +1,38 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);"><strong>Inventario - Existencias</strong></c-card-header>
+  <c-card-body>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <c-row class="g-2 mb-3">
+      <c-col md="4"><select cSelect [(ngModel)]="bodega" (ngModelChange)="aplicar()" name="bodega" aria-label="Bodega">
+        <option [ngValue]="null">Todas las bodegas</option><option *ngFor="let b of bodegas" [ngValue]="b.id">{{ b.nombre }}</option></select></c-col>
+      <c-col md="8"><input cFormControl placeholder="Buscar por código, producto o categoría..." [(ngModel)]="filtro" name="filtro" aria-label="Buscar producto" /></c-col>
+    </c-row>
+    <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filtrar por nivel">
+      <button cButton size="sm" color="secondary" [variant]="nivel === '' ? undefined : 'outline'" (click)="aplicar('')">Todos</button>
+      <button cButton size="sm" color="danger" [variant]="nivel === 'AGOTADO' ? undefined : 'outline'" (click)="aplicar('AGOTADO')">Agotados ({{ cuantos('AGOTADO') }})</button>
+      <button cButton size="sm" color="warning" [variant]="nivel === 'BAJO' ? undefined : 'outline'" (click)="aplicar('BAJO')">Bajo el mínimo ({{ cuantos('BAJO') }})</button>
+      <button cButton size="sm" color="info" [variant]="nivel === 'CADUCA' ? undefined : 'outline'" (click)="aplicar('CADUCA')">Caducados o por caducar en {{ dias }} días ({{ cuantos('CADUCA') }})</button>
+    </div>
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+    <div class="table-responsive" *ngIf="!cargando">
+      <table cTable hover small class="align-middle">
+        <thead><tr><th>Bodega</th><th>Código</th><th>Producto</th><th>Lotes</th><th class="text-end">Existencia</th><th class="text-end">Mínimo</th><th class="text-end">Costo prom.</th><th class="text-end">Valor</th><th>Nivel</th></tr></thead>
+        <tbody>
+          <tr *ngIf="!filas.length"><td colspan="9" class="text-center text-body-secondary">{{ todas.length ? 'Nada con ese filtro' : 'Aún no hay existencias: registre un ingreso' }}</td></tr>
+          <tr *ngFor="let f of filas | filtroGeneral: filtro">
+            <td>{{ f.bodega_nombre }}</td><td>{{ f.producto_codigo }}</td>
+            <td>{{ f.producto_nombre }}<small class="d-block text-body-secondary">{{ f.producto_concentracion }} {{ f.producto_presentacion }}</small></td>
+            <td><small class="d-block" *ngFor="let l of f.lotes">{{ l.lote_codigo }}: {{ l.cantidad | number }} · {{ l.lote_caducidad }}
+              <c-badge *ngIf="l.aviso" [color]="l.aviso === 'CADUCADO' ? 'danger' : 'info'">{{ l.aviso }}</c-badge></small></td>
+            <td class="text-end fw-semibold">{{ f.saldo | number }} <small class="fw-normal">{{ f.producto_unidad }}</small></td>
+            <td class="text-end"><button *ngIf="auth.tienePermiso('INV_BODEGA_GESTIONAR'); else soloMin" cButton color="link" size="sm" class="p-0" (click)="cambiarMinimo(f)"
+              [attr.aria-label]="'Cambiar mínimo de ' + f.producto_nombre">{{ f.minimo | number }}</button><ng-template #soloMin>{{ f.minimo | number }}</ng-template></td>
+            <td class="text-end">{{ f.costo_promedio | number:'1.2-4' }}</td><td class="text-end">{{ f.valor | number:'1.2-2' }}</td>
+            <td><c-badge [color]="colorNivel(f.nivel)">{{ f.nivel }}</c-badge></td>
+          </tr>
+        </tbody>
+        <tfoot *ngIf="filas.length"><tr><th colspan="7" class="text-end">Valor total</th><th class="text-end">{{ valorTotal | number:'1.2-2' }}</th><th></th></tr></tfoot>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>

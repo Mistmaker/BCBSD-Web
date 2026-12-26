@@ -11,7 +11,7 @@ import Swal from 'sweetalert2';
 import * as L from 'leaflet';
 import {
   ajustarPorTipo, alternarCausa, alternarEnTexto, alternarId, alternarTipoAuxilio, BLOQUES_RECURSOS, CAUSA_AUXILIO, GuardiaParte, listaTexto,
-  personalParaParte, vehiculosDeEstacion, CatalogosParte, CAUSA_INCENDIO, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausaPara,
+  colorEstadoParte, personalParaParte, soloOperativos, vehiculosDeEstacion, CatalogosParte, CAUSA_INCENDIO, mapaDeTipo, TipoMapa, causasDe, clasificacionesAuxilio, clasificacionesCausaPara,
   esIncendioForestal, fechaHoraAviso, incendioRequiereCausa, kmRecorridos, minutosRespuesta,
   ParteCausaDetalle, ParteFallecidoDetalle, ParteModel, PartePersonaAsistidaDetalle, PartePersonalDetalle, ParteRecursoDetalle,
   ParteTipoAuxilioDetalle, ParteVehiculoDetalle, ParteVictimaDetalle, PersonalCatalogo, PROPIEDADES, RecursoCatalogo, ROL_MANDO, ROLES_PERSONAL,
@@ -57,6 +57,9 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
   customStylesValidated = false;
   isLoading = false;
   isSaving = false;
+  /** Llegó como encabezado de despacho y falta completarlo */
+  pendiente = false;
+  readonly colorEstado = colorEstadoParte;
   private map?: L.Map;
   private marker?: L.Marker;
   private capaMapa?: L.TileLayer;
@@ -116,9 +119,36 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
   /** El pelotón lo propuso el distributivo (se actualiza si cambian estación, fecha u hora); si el usuario lo cambia, se respeta */
   private grupoAutomatico = true;
   verTodosVehiculos = false;
+  /**
+   * Listas de los ng-select. Se guardan y solo se recalculan cuando cambia lo que las define: si se devolviera un arreglo nuevo
+   * en cada detección de cambios, ng-select vuelve a dibujar las opciones y el clic sobre una opción se pierde (no deja elegir).
+   */
+  private memo: Record<string, { fuente: unknown; clave: string; valor: unknown }> = {};
+  private memorizar<T>(nombre: string, fuente: unknown, clave: string, calcular: () => T): T {
+    const m = this.memo[nombre];
+    if (m && m.fuente === fuente && m.clave === clave) return m.valor as T;
+    const valor = calcular();
+    this.memo[nombre] = { fuente, clave, valor };
+    return valor;
+  }
+
   /** Personal: primero el pelotón de guardia, luego la estación, otras unidades y quien no está en el distributivo */
-  get personalOrdenado() { return personalParaParte(this.cat?.personal ?? [], this.parte.fk_estacion_id, this.parte.fk_peloton_id); }
-  get vehiculosVisibles() { return vehiculosDeEstacion(this.cat?.vehiculos ?? [], this.parte.fk_estacion_id, this.verTodosVehiculos); }
+  get personalOrdenado() {
+    const base = this.personalOperativo;
+    return this.memorizar('personalOrdenado', base, `${this.parte.fk_estacion_id}|${this.parte.fk_peloton_id}`,
+      () => personalParaParte(base, this.parte.fk_estacion_id, this.parte.fk_peloton_id));
+  }
+
+  /** Solo personal operativo (más quien ya figura en el parte); el administrativo no participa en el parte */
+  get personalOperativo() {
+    const ya = [this.parte.fk_personal_despacho_id, ...(this.parte.personal ?? []).map(x => x.fk_personal_id)];
+    return this.memorizar('personalOperativo', this.cat?.personal, ya.join(','), () => soloOperativos(this.cat?.personal ?? [], ya));
+  }
+
+  get vehiculosVisibles() {
+    return this.memorizar('vehiculosVisibles', this.cat?.vehiculos, `${this.parte.fk_estacion_id}|${this.verTodosVehiculos}`,
+      () => vehiculosDeEstacion(this.cat?.vehiculos ?? [], this.parte.fk_estacion_id, this.verTodosVehiculos));
+  }
 
   /** Consulta el pelotón que estaba de guardia en la estación a la hora del aviso */
   consultarGuardia(): void {
@@ -197,6 +227,14 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
         next: (data) => {
           this.parte = Object.assign(new ParteModel(), data);
           this.normalizar();
+          // Encabezado de despacho: al guardarlo completo pasa a REGISTRADO (o FINALIZADO si se elige)
+          this.pendiente = this.parte.parte_estado === 'PENDIENTE';
+          if (this.pendiente) {
+            if (!this.soloLectura) this.parte.parte_estado = 'REGISTRADO';
+            if (!this.parte.personal.length) this.agregarPersonal(ROL_MANDO);
+            if (!this.parte.vehiculos.length) this.agregarVehiculo();
+            this.consultarGuardia();
+          }
           this.cargarCantones(this.parte.parte_provincia, false);
           this.cargarParroquias(this.parte.parte_canton, false);
           this.updateMarkerFromCoordinates();

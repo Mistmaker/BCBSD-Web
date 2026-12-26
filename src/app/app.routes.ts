@@ -72,6 +72,10 @@ export const routes: Routes = [
         loadChildren:() => import('./operaciones/operaciones-routing.module').then(m => m.OperacionesRoutingModule), canActivate: [AuthGuard]
       },
       {
+        path: 'inventario',
+        loadChildren:() => import('./inventario/inventario-routing.module').then(m => m.InventarioRoutingModule), canActivate: [AuthGuard]
+      },
+      {
         path: 'documental',
         loadChildren:() => import('./documental/documental-routing.module').then(m => m.DocumentalRoutingModule), canActivate: [AuthGuard]
       },

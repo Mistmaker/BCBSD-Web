@@ -105,3 +105,9 @@ a[cButton]:hover i {
 // Encabezados y fondos con el color principal de la institución (en vez de un color escrito en cada pantalla)
 .bg-inst { background-color: var(--inst-primario) !important; color: var(--inst-primario-texto) !important; }
 
+
+/* ng-select con appendTo="body": si la lista se abre hacia arriba se ubica respecto al body; sin esto, con la página
+   desplazada, aparece fuera de la pantalla y no deja elegir */
+body {
+  position: relative;
+}

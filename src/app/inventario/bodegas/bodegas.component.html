@@ -1,0 +1,38 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex justify-content-between align-items-center">
+    <strong>Inventario - Bodegas</strong>
+    <button *ngIf="!b && auth.tienePermiso('INV_BODEGA_GESTIONAR')" cButton color="primary" size="sm" (click)="abrir()"><i class="fa-solid fa-plus"></i> Nueva bodega</button>
+  </c-card-header>
+  <c-card-body>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <form *ngIf="b as x" (ngSubmit)="guardar()" class="border rounded p-3 mb-4" novalidate>
+      <h2 class="fs-6 fw-semibold">{{ x.bodega_id ? 'Editar bodega' : 'Nueva bodega' }}</h2>
+      <c-row class="g-3">
+        <c-col md="4"><label cLabel for="tipo">Tipo</label><select cSelect id="tipo" name="tipo" [(ngModel)]="x.bodega_tipo" required><option *ngFor="let t of tipos" [value]="t.v">{{ t.t }}</option></select>
+          <small class="text-body-secondary" *ngIf="x.bodega_tipo === 'GENERAL'">Solo si la bodega general se lleva en este sistema.</small></c-col>
+        <c-col md="4" *ngIf="x.bodega_tipo !== 'GENERAL'"><label cLabel for="estacion">Estación</label><select cSelect id="estacion" name="estacion" [(ngModel)]="x.fk_estacion_id" (ngModelChange)="proponerNombre()" [required]="x.bodega_tipo === 'ESTACION'">
+          <option [ngValue]="null">Seleccione...</option><option *ngFor="let e of cat?.estaciones" [ngValue]="e.estacion_id">{{ e.estacion_nombre }}</option></select></c-col>
+        <c-col md="4" *ngIf="x.bodega_tipo === 'UNIDAD'"><label cLabel for="vehiculo">Unidad</label><select cSelect id="vehiculo" name="vehiculo" [(ngModel)]="x.fk_vehiculo_id" (ngModelChange)="proponerNombre()" required>
+          <option [ngValue]="null">Seleccione...</option><option *ngFor="let v of cat?.vehiculos" [ngValue]="v.vehiculo_id">{{ v.vehiculo_sigla }} {{ v.vehiculo_placa }} ({{ v.vehiculo_tipo }})</option></select></c-col>
+        <c-col md="4"><label cLabel for="nombre">Nombre</label><input cFormControl id="nombre" name="nombre" [(ngModel)]="x.bodega_nombre" required /></c-col>
+        <c-col md="4" *ngIf="x.bodega_tipo !== 'GENERAL'"><label cLabel for="padre">Se abastece de</label><select cSelect id="padre" name="padre" [(ngModel)]="x.fk_bodega_padre_id">
+          <option [ngValue]="null">{{ x.bodega_tipo === 'ESTACION' ? 'Bodega general (otro sistema)' : 'Seleccione...' }}</option>
+          <ng-container *ngFor="let o of cat?.bodegas"><option *ngIf="o.bodega_id !== x.bodega_id && o.bodega_tipo !== 'UNIDAD'" [ngValue]="o.bodega_id">{{ o.bodega_nombre }}</option></ng-container></select></c-col>
+        <c-col md="4"><label cLabel for="responsable">Responsable</label><ng-select labelForId="responsable" name="responsable" [items]="personal" bindLabel="nombre" bindValue="personal_id" [(ngModel)]="x.fk_responsable_id" placeholder="Buscar personal..."></ng-select></c-col>
+        <c-col md="4"><label cLabel for="estado">Estado</label><select cSelect id="estado" name="estado" [(ngModel)]="x.bodega_estado"><option value="ACTIVO">ACTIVO</option><option value="INACTIVO">INACTIVO</option></select></c-col>
+      </c-row>
+      <div class="mt-3 d-flex gap-2"><button cButton type="submit" color="primary" [disabled]="guardando">Guardar</button><button cButton type="button" color="secondary" variant="outline" (click)="b = null">Cancelar</button></div>
+    </form>
+    <div class="table-responsive">
+      <table cTable hover small class="align-middle">
+        <thead><tr><th>Bodega</th><th>Tipo</th><th>Estación / unidad</th><th>Se abastece de</th><th>Responsable</th><th class="text-end">Productos</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngIf="!bodegas.length"><td colspan="8" class="text-center text-body-secondary">Aún no hay bodegas: cree la de cada estación y luego la de cada ambulancia</td></tr>
+          <tr *ngFor="let x of bodegas"><td class="fw-semibold">{{ x.bodega_nombre }}</td><td>{{ textoTipo(x.bodega_tipo) }}</td><td>{{ x.vehiculo || x.estacion_nombre }}</td><td>{{ x.padre_nombre || '—' }}</td>
+            <td>{{ x.responsable || '—' }}</td><td class="text-end">{{ x.productos }}</td><td><c-badge [color]="x.bodega_estado === 'ACTIVO' ? 'success' : 'secondary'">{{ x.bodega_estado }}</c-badge></td>
+            <td class="text-end"><button *ngIf="auth.tienePermiso('INV_BODEGA_GESTIONAR')" cButton color="primary" variant="outline" size="sm" (click)="abrir(x)" [attr.aria-label]="'Editar ' + x.bodega_nombre">Editar</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>
