@@ -1,61 +1,39 @@
-import { Component } from '@angular/core';
-
-import { RouterLink } from '@angular/router';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AlertComponent, BadgeComponent, ButtonDirective, CardBodyComponent, CardComponent, CardHeaderComponent, ColComponent, FormControlDirective, FormSelectDirective,
+  RowComponent, SpinnerComponent, TableDirective } from '@coreui/angular';
+
 import { FiltroGeneralPipe } from '../../pipes/filtro-general.pipe';
-
-import { ButtonDirective, ButtonGroupComponent, ThemeDirective, DropdownComponent, DropdownToggleDirective, DropdownMenuDirective, DropdownItemDirective, CardBodyComponent, CardComponent, CardHeaderComponent, ColComponent, RowComponent, TableDirective, InputGroupComponent, InputGroupTextDirective } from '@coreui/angular';
-
-import Swal from 'sweetalert2';
-import { AphHojaRuta } from '../models/aph-hojaruta.model';
+import { AphHojaRutaResumen } from '../models/aph-hojaruta.model';
 import { HojaRutaService } from '../services/aph/hoja-ruta.service';
 
 @Component({
   selector: 'app-aph-hoja-ruta-listado',
-  imports: [FormsModule, ThemeDirective, DropdownComponent, DropdownToggleDirective, DropdownMenuDirective, DropdownItemDirective, CommonModule,
-    RowComponent, ColComponent, CardComponent, CardHeaderComponent, CardBodyComponent, ButtonDirective, ButtonGroupComponent, RouterLink,
-    TableDirective, InputGroupComponent, InputGroupTextDirective, FiltroGeneralPipe],
+  imports: [CommonModule, FormsModule, RouterLink, FiltroGeneralPipe, RowComponent, ColComponent, CardComponent, CardHeaderComponent, CardBodyComponent, ButtonDirective,
+    BadgeComponent, AlertComponent, SpinnerComponent, TableDirective, FormControlDirective, FormSelectDirective],
   templateUrl: './aph-hoja-ruta-listado.component.html',
   styleUrl: './aph-hoja-ruta-listado.component.scss'
 })
-export class AphHojaRutaListadoComponent {
+export class AphHojaRutaListadoComponent implements OnInit {
+  hojas: AphHojaRutaResumen[] = [];
+  filtro = '';
+  anio = new Date().getFullYear();
+  readonly anios = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
+  cargando = false;
+  error = '';
 
-  hojasRuta: AphHojaRuta[] = [];
+  constructor(private servicio: HojaRutaService) { }
 
-  filtroBusqueda = '';
-  errorMessage: string = '';
-  page: number = 1;
+  ngOnInit(): void { this.cargar(); }
 
-  Toast = Swal.mixin({
-    toast: true,
-    position: "top-end",
-    showConfirmButton: false,
-    timer: 7000,
-    timerProgressBar: true,
-    didOpen: (toast) => {
-      toast.onmouseenter = Swal.stopTimer;
-      toast.onmouseleave = Swal.resumeTimer;
-    }
-  });
-
-  constructor(private _hojaRutaService: HojaRutaService ) { }
-  
-    ngOnInit(): void {
-      this.cargarDatos();
-    }
-  
-    cargarDatos() {
-      this.hojasRuta = [];
-      this.errorMessage = '';
-      this._hojaRutaService.getAll().subscribe({
-        next: (data) => this.hojasRuta = data,
-        error: (e) => {
-          console.error(e);
-          this.errorMessage = e.message;
-        },
-        complete: () => console.info('complete')
-      })
-    }
-
+  cargar(): void {
+    this.cargando = true;
+    this.error = '';
+    this.servicio.getAll(this.anio).subscribe({
+      next: (d) => { this.hojas = d; this.cargando = false; },
+      error: (e) => { this.hojas = []; this.error = e.error?.msg ?? 'No se pudieron cargar las hojas de ruta'; this.cargando = false; }
+    });
+  }
 }

@@ -1,356 +1,178 @@
-import { Component } from '@angular/core';
-
-import { ActivatedRoute, RouterLink, Router } from '@angular/router';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormsModule, NgForm } from '@angular/forms';
-
-import { ButtonDirective, CardBodyComponent, CardComponent, CardHeaderComponent, ColComponent, RowComponent, TableDirective, ModalBodyComponent, ModalComponent, ModalFooterComponent, ModalHeaderComponent, ModalTitleDirective, ModalToggleDirective, TextColorDirective, FormDirective, FormLabelDirective, FormControlDirective, FormFeedbackComponent, InputGroupComponent, InputGroupTextDirective, FormSelectDirective, ButtonCloseDirective } from '@coreui/angular';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AlertComponent, ButtonDirective, CardBodyComponent, CardComponent, CardHeaderComponent, ColComponent, FormControlDirective, FormLabelDirective,
+  FormSelectDirective, RowComponent, SpinnerComponent, TableDirective } from '@coreui/angular';
 import { NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent } from '@ng-select/ng-select';
+import { catchError, debounceTime, distinctUntilChanged, forkJoin, of, Subject, switchMap } from 'rxjs';
 import Swal from 'sweetalert2';
-import { AphHojaRuta, AphHojaRuta_medicamentos, AphHojaRuta_pacientes, AphHojaRuta_tipoEmergencia, AphHojaRuta_vehiculos, asignarClavesPacientes, clavePaciente, textoCedulaPaciente } from '../models/aph-hojaruta.model';
-import { VehiculosModel } from '../../administrativo/models/vehiculos.model';
-import { PersonalModel } from '../../tthh/models/personal.model';
-import { HojaRutaService } from '../services/aph/hoja-ruta.service';
-import { PersonalService } from '../../tthh/services/personal.service';
-import { AuthService } from '../../auth/auth.service';
-import { OrdenesMovilizacionService } from '../../administrativo/services/ordenes-movilizacion.service';
-import { EstacionesModel } from '../models/estadisticas.model';
-import { IntervencionesService } from '../services/intervenciones.service';
-import { IdentificacionDirective } from '../../core/identificacion.directive';
-import { errorIdentificacion } from '../../core/identificacion';
 
+import { IdentificacionDirective } from '../../core/identificacion.directive';
+import { AphHojaRuta, AphHojaRuta_medicamentos, AphHojaRuta_pacientes, AphHojaRuta_vehiculos, aplicarParte, CatalogosHojaRuta, Cie10, clavePaciente, erroresHoja,
+  etiquetaPaciente, ParteOrigen, PersonalAph, personalConHoja, prepararHoja } from '../models/aph-hojaruta.model';
+import { HojaRutaService } from '../services/aph/hoja-ruta.service';
+
+/** Hoja de ruta APH (provisional, sin validar por el área). Nace de un parte de servicio. */
 @Component({
   selector: 'app-aph-hoja-ruta-mantenimiento',
-  imports: [IdentificacionDirective, NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent, ReactiveFormsModule, FormsModule, CommonModule, RowComponent,
-    ColComponent, CardComponent, CardHeaderComponent, CardBodyComponent, ButtonDirective, RouterLink, TextColorDirective, FormDirective,
-    FormLabelDirective, FormControlDirective, FormFeedbackComponent, InputGroupComponent, InputGroupTextDirective, FormSelectDirective,
-    TableDirective, ModalBodyComponent, ModalComponent, ModalFooterComponent, ModalHeaderComponent, ModalTitleDirective, ModalToggleDirective,
-    ButtonCloseDirective],
+  imports: [CommonModule, FormsModule, RouterLink, NgSelectComponent, NgLabelTemplateDirective, NgOptionTemplateDirective, IdentificacionDirective, RowComponent, ColComponent,
+    CardComponent, CardHeaderComponent, CardBodyComponent, ButtonDirective, AlertComponent, SpinnerComponent, TableDirective, FormControlDirective, FormLabelDirective,
+    FormSelectDirective],
   templateUrl: './aph-hoja-ruta-mantenimiento.component.html',
   styleUrl: './aph-hoja-ruta-mantenimiento.component.scss'
 })
-export class AphHojaRutaMantenimientoComponent {
-
-  hojaRuta: AphHojaRuta = new AphHojaRuta();
-  tiposEmegenciaAPH: AphHojaRuta_tipoEmergencia[] = [];
-  vehiculos: VehiculosModel[] = [];
-  personal: PersonalModel[] = [];
-  estaciones: EstacionesModel[] = [];
+export class AphHojaRutaMantenimientoComponent implements OnInit {
+  hoja = new AphHojaRuta();
+  cat: CatalogosHojaRuta = { tipos: [], estaciones: [], vehiculos: [], personal: [], medicamentos: [], sexos: [], condiciones: [] };
+  // Listas de los ng-select: campos fijos (un getter que arma la lista en cada ciclo no deja elegir)
+  partes: ParteOrigen[] = [];
+  personal: PersonalAph[] = [];
+  cie10: Cie10[] = [];
   provincias: any[] = [];
   cantones: any[] = [];
   parroquias: any[] = [];
-  cie10: any[] = [];
 
-  provincia_id!: number;
-  canton_id!: number;
-  tmp_cie10_id!: number;
-  tmp_cedula!: string;
-  tmp_apellidos!: string;
-  tmp_nombres!: string;
-  tmp_condicion_inicial!: string;
-  tmp_condicion_final!: string;
+  cargando = true;
+  guardando = false;
+  /** Hoja registrada antes de enlazarse con el parte: se puede guardar sin él */
+  anterior = false;
+  noEncontrada = false;
+  /** Tras el primer intento de guardar, los errores se muestran y desaparecen a medida que se corrigen */
+  validado = false;
+  readonly buscarParte$ = new Subject<string>();
+  readonly buscarCie$ = new Subject<string>();
+  readonly etiquetaPaciente = etiquetaPaciente;
+  readonly mismoCie = (a: Cie10, b: Cie10) => a?.cie_id === b?.cie_id;
+  private readonly destroyRef = inject(DestroyRef);
 
-  // TEMPORAL VEHICULOS
-  tmp_vehiculo_id!: number;
-  tmp_operador_id!: string;
-  tmp_operador_nombre!: string;
-  tmp_kilometraje_salida!: string;
-  tmp_hora_salida!: string;
-  tmp_kilometraje_retorno!: string;
-  tmp_hora_arribo!: string;
-  tmp_hora_retorno!: string;
+  constructor(private servicio: HojaRutaService, private route: ActivatedRoute, private router: Router) { }
 
-  // TEMPORAL MEDICAMENTOS
-  tmp_medicamento_id!: number;
-  tmp_medicamento_nombre!: string;
-  tmp_presentacion!: string;
-  tmp_cantidad!: string;
-  tmp_paciente_cedula!: string;
-  readonly textoCedulaPaciente = textoCedulaPaciente;
-
-  errorMessage: string = '';
-  customStylesValidated = false;
-  browserDefaultsValidated = false;
-  tooltipValidated = false;
-
-  Toast = Swal.mixin({
-    toast: true,
-    position: "top-end",
-    showConfirmButton: false,
-    timer: 7000,
-    timerProgressBar: true,
-    didOpen: (toast) => {
-      toast.onmouseenter = Swal.stopTimer;
-      toast.onmouseleave = Swal.resumeTimer;
-    }
-  });
-
-  constructor(private _hojaRutaService: HojaRutaService, private _intervencionesService: IntervencionesService, private _ordenesMovilizacionService: OrdenesMovilizacionService, private _personalService: PersonalService, private _authService: AuthService, private route: ActivatedRoute, private router: Router) { }
+  get errores(): string[] { return this.validado ? erroresHoja(this.hoja, !this.anterior) : []; }
+  get esNueva(): boolean { return !this.hoja.aph_hojaruta_id; }
 
   ngOnInit(): void {
-    // this.cargarDatos();
-    const routeStr = this.route.snapshot.paramMap.get('id');
-    if (routeStr !== 'nuevo' && routeStr !== null) {
-      this._hojaRutaService.getById(+routeStr).subscribe({
-        next: (data) => {
-          this.hojaRuta = data;
-          // this.buscarCantones(this.hojaRuta.fk_provincia_id);
-          this.provincia_id = this.hojaRuta.state_id;
-          this.buscarCantones(this.hojaRuta.state_id);
-          this.canton_id = this.hojaRuta.town_id;
-          this.buscarParroquias(this.canton_id);
+    this.buscarParte$.pipe(debounceTime(300), distinctUntilChanged(), switchMap(t => this.servicio.getPartes((t ?? '').trim()).pipe(catchError(() => of([])))),
+      takeUntilDestroyed(this.destroyRef)).subscribe(d => this.partes = d);
+    this.buscarCie$.pipe(debounceTime(300), distinctUntilChanged(), switchMap(t => (t ?? '').trim().length < 3 ? of([]) : this.servicio.getCie10(t.trim()).pipe(catchError(() => of([])))),
+      takeUntilDestroyed(this.destroyRef)).subscribe(d => this.cie10 = d);
 
-          if (!this.hojaRuta.pacientes) {
-            this.hojaRuta.pacientes = [];
-          }
-          asignarClavesPacientes(this.hojaRuta.pacientes);
+    const id = this.route.snapshot.paramMap.get('id');
+    const hojaId = id && id !== 'nuevo' ? Number(id) : null;
+    forkJoin({
+      cat: this.servicio.getCatalogos(), partes: this.servicio.getPartes(), provincias: this.servicio.getProvincias(),
+      hoja: hojaId ? this.servicio.getById(hojaId) : of(null),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ cat, partes, provincias, hoja }) => {
+        this.cat = cat;
+        this.partes = partes;
+        this.provincias = provincias ?? [];
+        if (hoja) {
+          this.hoja = prepararHoja(hoja);
+          this.anterior = !hoja.fk_parte_id;
+          this.asegurarParte();
+          this.cargarUbicacion();
+        } else {
+          this.agregarVehiculo();
+        }
+        this.personal = personalConHoja(cat.personal, this.hoja);
+        this.cargando = false;
+      },
+      error: (e) => {
+        this.cargando = false;
+        this.noEncontrada = true;
+        Swal.fire('Error', e.error?.msg ?? e.error?.error ?? 'No se pudo cargar la hoja de ruta', 'error');
+      }
+    });
+  }
 
-          if (!this.hojaRuta.vehiculos) {
-            this.hojaRuta.vehiculos = [];
-          }
+  /** El parte de la hoja puede no estar entre los más recientes */
+  private asegurarParte(): void {
+    const { fk_parte_id: id, parte_numero: numero } = this.hoja;
+    if (id && !this.partes.some(p => p.parte_id === id)) this.partes = [{ parte_id: id, parte_numero: numero ?? `Parte ${id}` }, ...this.partes];
+  }
 
-          if (!this.hojaRuta.medicamentos) {
-            this.hojaRuta.medicamentos = [];
-          }
+  alElegirParte(parte: ParteOrigen | undefined): void {
+    if (!parte) return;
+    this.servicio.getDesdeParte(parte.parte_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (d) => {
+        if (this.hoja.fk_parte_id !== parte.parte_id) return; // eligió otro mientras respondía
+        if (this.esNueva) {
+          aplicarParte(this.hoja, d);
+          this.personal = personalConHoja(this.cat.personal, this.hoja);
+          this.cargarUbicacion();
+        }
+      },
+      error: (e) => {
+        this.hoja.fk_parte_id = null;
+        Swal.fire('Atención', e.error?.msg ?? 'No se pudo leer el parte', 'warning');
+      }
+    });
+  }
 
-        },
-        error: (e) => {
-          console.error(e);
-          Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-        },
-        complete: () => console.info('complete')
-      })
+  // ---- Ubicación ----
+  private cargarUbicacion(): void {
+    if (this.hoja.state_id) this.servicio.getCantones(this.hoja.state_id).subscribe(d => this.cantones = d ?? []);
+    if (this.hoja.town_id) this.servicio.getParroquias(this.hoja.town_id).subscribe(d => this.parroquias = d ?? []);
+  }
+  alCambiarProvincia(): void {
+    this.hoja.town_id = this.hoja.fk_parroquia_id = null;
+    this.cantones = this.parroquias = [];
+    this.cargarUbicacion();
+  }
+  alCambiarCanton(): void {
+    this.hoja.fk_parroquia_id = null;
+    this.parroquias = [];
+    this.cargarUbicacion();
+  }
+
+  // ---- Detalles ----
+  agregarVehiculo(): void { this.hoja.vehiculos.push(new AphHojaRuta_vehiculos()); }
+  agregarPaciente(): void {
+    const p = new AphHojaRuta_pacientes();
+    p.clave = clavePaciente(this.hoja.pacientes.map(x => x.clave ?? ''));
+    this.hoja.pacientes.push(p);
+  }
+  async quitarPaciente(i: number): Promise<void> {
+    const clave = this.hoja.pacientes[i].clave;
+    const suyos = this.hoja.medicamentos.filter(m => m.fk_paciente_clave === clave).length;
+    if (suyos) {
+      const r = await Swal.fire({ title: '¿Quitar al paciente?', text: `También se quitarán ${suyos} medicamento(s) registrados para él.`, icon: 'warning',
+        showCancelButton: true, confirmButtonText: 'Quitar', cancelButtonText: 'Cancelar' });
+      if (!r.isConfirmed) return;
     }
-
-    //Obteniendo tipos de emergencia APH
-    this._hojaRutaService.getTiposEmergencia().subscribe({
-      next: (data) => {
-        this.tiposEmegenciaAPH = data;
-      },
-      error: (e) => {
-        console.error(e);
-        Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-      },
-      complete: () => console.info('complete')
-    });
-
-    //Obteniendo vehiculos
-    this._ordenesMovilizacionService.getVehiculos().subscribe({
-      next: (data) => {
-        this.vehiculos = data;
-      },
-      error: (e) => {
-        console.error(e);
-        Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-      },
-      complete: () => console.info('complete')
-    });
-
-    // Obteniendo personal (solicitantes)
-    this._personalService.getAll().subscribe({
-      next: (data) => {
-        this.personal = data;
-      },
-      error: (e) => {
-        console.error(e);
-        Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-      },
-      complete: () => console.info('complete')
-    })
-
-    //Obteniendo estaciones
-    this._intervencionesService.getEstaciones().subscribe({
-      next: (data) => {
-        this.estaciones = data;
-      },
-      error: (e) => {
-        console.error(e);
-        Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-      },
-      complete: () => console.info('complete')
-    });
-
-    //Obteniendo provincias
-    this._intervencionesService.getProvincias().subscribe({
-      next: (data) => {
-        this.provincias = data;
-      },
-      error: (e) => {
-        console.error(e);
-        Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-      },
-      complete: () => console.info('complete')
-    });
-
-    //Obteniendo CIE10
-    this._hojaRutaService.getCie10().subscribe({
-      next: (data) => {
-        this.cie10 = data;
-      },
-      error: (e) => {
-        console.error(e);
-        Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-      },
-      complete: () => console.info('complete')
-    });
-
+    this.hoja.pacientes.splice(i, 1);
+    this.hoja.medicamentos = this.hoja.medicamentos.filter(m => m.fk_paciente_clave !== clave);
+  }
+  agregarMedicamento(): void {
+    const m = new AphHojaRuta_medicamentos();
+    if (this.hoja.pacientes.length === 1) m.fk_paciente_clave = this.hoja.pacientes[0].clave ?? null;
+    this.hoja.medicamentos.push(m);
+  }
+  /** Al escribir un medicamento conocido se propone su presentación */
+  alElegirMedicamento(m: AphHojaRuta_medicamentos): void {
+    const c = this.cat.medicamentos.find(x => x.nombre === (m.fk_medicamento_nombre ?? '').trim().toUpperCase());
+    if (c?.presentacion && !m.aph_hojaruta_medicamento_presentacion) m.aph_hojaruta_medicamento_presentacion = c.presentacion;
   }
 
-  buscarCantones(idProvincia: number) {
-    //Obteniendo cantones
-    this._intervencionesService.getCantones(idProvincia).subscribe({
-      next: (data) => {
-        this.cantones = data;
-      },
-      error: (e) => {
-        console.error(e);
-        Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-      },
-      complete: () => console.info('complete')
-    });
-  }
-
-  buscarParroquias(idCanton: number) {
-    //Obteniendo cantones
-    this._intervencionesService.getParroquias(idCanton).subscribe({
-      next: (data) => {
-        this.parroquias = data;
-      },
-      error: (e) => {
-        console.error(e);
-        Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-      },
-      complete: () => console.info('complete')
-    });
-  }
-
-  buscarCie10(busqueda: any) {
-    console.log(busqueda.term);
-    //Obteniendo CIE10
-    this._hojaRutaService.getCie10Busqueda(busqueda.term).subscribe({
-      next: (data) => {
-        this.cie10 = data;
-      },
-      error: (e) => {
-        console.error(e);
-        Swal.fire('Error', 'Error al obtener registro. ' + e.message, 'error');
-      },
-      complete: () => console.info('complete')
-    });
-  }
-
-  agregarPaciente() {
-    // La cédula es opcional (el paciente puede no portarla), pero si se ingresa debe ser válida y no repetida
-    const error = errorIdentificacion(this.tmp_cedula);
-    if (error) {
-      Swal.fire('Atención', 'Identificación del paciente: ' + error, 'warning');
+  guardar(): void {
+    this.validado = true;
+    if (this.errores.length) {
+      Swal.fire('Atención', 'Revise los datos marcados al final del formulario.', 'warning');
       return;
     }
-    const claves = this.hojaRuta.pacientes.map(p => p.clave ?? '');
-    const clave = clavePaciente(this.tmp_cedula, claves);
-    if (claves.includes(clave)) {
-      Swal.fire('Atención', 'Ese paciente ya está registrado en esta hoja de ruta.', 'warning');
-      return;
-    }
-    let nuevoPaciente = new AphHojaRuta_pacientes();
-    nuevoPaciente.fk_cie10 = this.tmp_cie10_id;
-    let cod = this.cie10.find(c => c.cie_id === this.tmp_cie10_id)?.cie_codigo || '';
-    let dec = this.cie10.find(c => c.cie_id === this.tmp_cie10_id)?.cie_descripcion || '';
-    nuevoPaciente.cie10_descripcion = cod + ' - ' + dec;
-    nuevoPaciente.aph_hojaruta_paciente_cedula = (this.tmp_cedula ?? '').trim().toUpperCase();
-    nuevoPaciente.clave = clave;
-    nuevoPaciente.aph_hojaruta_paciente_apellidos = this.tmp_apellidos;
-    nuevoPaciente.aph_hojaruta_paciente_nombres = this.tmp_nombres;
-    nuevoPaciente.aph_hojaruta_paciente_condicion_inicial = this.tmp_condicion_inicial;
-    nuevoPaciente.aph_hojaruta_paciente_condicion_final = this.tmp_condicion_final;
-    this.hojaRuta.pacientes.push(nuevoPaciente);
-    this.tmp_cie10_id = 0;
-    this.tmp_cedula = '';
-    this.tmp_nombres = '';
-    this.tmp_condicion_inicial = '';
-    this.tmp_condicion_final = '';
-    //cerrar modal modalPacientes
-    (document.getElementById('btnCerrarModalPacientes') as HTMLElement).click();
-  }
-
-  agregarVehiculo() {
-    let sigla = this.vehiculos.find(v => v.vehiculo_id === this.tmp_vehiculo_id)?.vehiculo_sigla || '';
-    let operador_nombres = this.personal.find(p => p.ppersonal_id === +this.tmp_operador_id)?.persona_nombres + ' ' + this.personal.find(p => p.ppersonal_id === +this.tmp_operador_id)?.persona_apellidos + ' - ' + this.personal.find(p => p.ppersonal_id === +this.tmp_operador_id)?.puesto_nombre || '';
-
-    let nuevoVehiculo = new AphHojaRuta_vehiculos();
-    nuevoVehiculo.fk_vehiculo = this.tmp_vehiculo_id;
-    nuevoVehiculo.fk_operador = this.tmp_operador_id;
-    nuevoVehiculo.aph_hojaruta_vehiculo_kilometraje_salida = this.tmp_kilometraje_salida;
-    nuevoVehiculo.aph_hojaruta_vehiculo_hora_salida = this.tmp_hora_salida;
-    nuevoVehiculo.aph_hojaruta_vehiculo_kilometraje_retorno = this.tmp_kilometraje_retorno;
-    nuevoVehiculo.aph_hojaruta_vehiculo_hora_arribo = this.tmp_hora_arribo;
-    nuevoVehiculo.aph_hojaruta_vehiculo_hora_retorno = this.tmp_hora_retorno;
-    nuevoVehiculo.fk_vehiculo_sigla = sigla;
-    nuevoVehiculo.fk_operador_nombres = operador_nombres;
-
-    this.hojaRuta.vehiculos.push(nuevoVehiculo);
-    this.tmp_vehiculo_id = 0;
-    this.tmp_operador_id = '';
-    this.tmp_kilometraje_salida = '';
-    this.tmp_hora_salida = '';
-    this.tmp_kilometraje_retorno = '';
-    this.tmp_hora_arribo = '';
-    this.tmp_hora_retorno = '';
-    //cerrar modal modalVehiculos
-    (document.getElementById('btnCerrarModalVehiculos') as HTMLElement).click();
-  }
-
-  agregarMedicamento() {
-    let medicamento = new AphHojaRuta_medicamentos();
-    // tmp_paciente_cedula guarda la clave del paciente (su cédula, o SIN-DOC-n si no tiene)
-    const paciente = this.hojaRuta.pacientes.find(p => p.clave === this.tmp_paciente_cedula);
-    medicamento.fk_paciente_clave = this.tmp_paciente_cedula;
-    medicamento.fk_paciente_cedula = paciente?.aph_hojaruta_paciente_cedula ?? '';
-    medicamento.fk_medicamento = this.tmp_medicamento_id;
-    medicamento.fk_paciente_nombres = this.tmp_medicamento_nombre;
-    medicamento.aph_hojaruta_medicamento_presentacion = this.tmp_presentacion;
-    medicamento.aph_hojaruta_medicamento_cantidad = this.tmp_cantidad;
-    this.hojaRuta.medicamentos.push(medicamento);
-    this.tmp_paciente_cedula = '';
-    this.tmp_medicamento_id = 0;
-    this.tmp_medicamento_nombre = '';
-    this.tmp_presentacion = '';
-    this.tmp_cantidad = '';
-    //cerrar modal modalMedicamentos
-    (document.getElementById('btnCerrarModalMedicamentos') as HTMLElement).click();
-  }
-
-  quitarPaciente(index: number) {
-    this.hojaRuta.pacientes.splice(index, 1);
-  }
-
-  onSubmit(form: NgForm) {
-    this.customStylesValidated = true;
-    if (form.invalid) { Swal.fire('Atencion', 'Algunos campos están incorrectos o vacios, por favor revise e intente nuevamente', 'warning'); return; }
-    console.log('Submit... 1', form);
-    // this.intervencion.fk_usuario_id = this._authService.getUsuario()['usuario']['usuario_id'];
-    console.log(this.hojaRuta);
-    this._hojaRutaService.save(this.hojaRuta).subscribe({
-      next: (data) => {
-        console.log(data)
-        Swal.fire('Listo', data.msg, 'success')
-        // this.router.navigate(['../'], { relativeTo: this.route });
+    this.guardando = true;
+    this.servicio.guardar(this.hoja).subscribe({
+      next: (r) => {
+        this.guardando = false;
+        Swal.fire('Listo', r.msg, 'success');
+        this.router.navigate(['../'], { relativeTo: this.route });
       },
       error: (e) => {
-        console.error(e);
-        this.errorMessage = e.message;
-        this.Toast.fire({
-          icon: 'error',
-          title: e.error.error + '<br>' + e.error.msg
-        });
-      },
-      complete: () => console.info('complete')
-    })
-  }
-
-  onReset1() {
-    this.customStylesValidated = false;
-    this.hojaRuta = new AphHojaRuta();
-    console.log('Reset... 1');
+        this.guardando = false;
+        Swal.fire('Error', e.error?.msg ?? 'No se pudo guardar la hoja de ruta', 'error');
+      }
+    });
   }
 }
