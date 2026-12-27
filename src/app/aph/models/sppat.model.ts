@@ -13,7 +13,7 @@ export class Tarifa {
 }
 export interface ItemPlanilla { detalle_codigo: string | null; detalle_descripcion: string; detalle_tipo: string | null; detalle_cantidad: number | null; detalle_valor: number | null; }
 export interface Planilla {
-  planilla_id: number; fk_atencion_id: number; planilla_anio: number; planilla_mes: number; planilla_reclamo: number; planilla_formulario: string; planilla_estado: 'BORRADOR' | 'PRESENTADA' | 'ANULADA'; evento_fecha: string; evento_hora: string | null;
+  planilla_id: number; fk_atencion_id: number; planilla_anio: number; planilla_mes: number; planilla_reclamo: number; planilla_formulario: string | null; planilla_estado: 'BORRADOR' | 'PRESENTADA' | 'ANULADA'; evento_fecha: string; evento_hora: string | null;
   evento_ciudad: string | null; planilla_nacimiento: string | null; planilla_cie1: string | null; planilla_cie2: string | null; planilla_observaciones: string | null; planilla_anulado_motivo: string | null; parte_numero: string; atencion_orden: number;
   atencion_fecha: string; paciente: string; paciente_documento: string | null; edad: number | null; total: number; faltantes: string[]; detalle: ItemPlanilla[];
 }

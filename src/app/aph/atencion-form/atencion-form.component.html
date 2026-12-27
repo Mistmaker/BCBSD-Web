@@ -28,6 +28,7 @@
         <section class="seccion" id="secA">
           <header><span>A. Datos de la ambulancia</span></header>
           <div class="cuerpo">
+            <app-aph-campos class="d-block mb-2" [campos]="C.formulario" [datos]="a"></app-aph-campos>
             <c-row class="g-2 align-items-end"><c-col md="4"><label cLabel class="mb-1" for="amb">Ambulancia</label><select cSelect id="amb" [ngModelOptions]="solo" [(ngModel)]="a.fk_vehiculo_id" (ngModelChange)="elegirAmbulancia($event)" required><option [ngValue]="null"></option>
               <option *ngFor="let x of ambulancias" [ngValue]="x.fk_vehiculo_id">{{ x.vehiculo_nombre }}{{ x.ambulancia_numero ? ' · N.º ' + x.ambulancia_numero : '' }}</option></select></c-col>
               <c-col md="8" *ngFor="let x of ambulancias" [hidden]="x.fk_vehiculo_id !== a.fk_vehiculo_id"><small class="text-body-secondary">Base: {{ x.estacion_nombre || '—' }} · Unicódigo: {{ x.ambulancia_unicodigo || '—' }} · Tipología: {{ x.ambulancia_tipologia || '—' }} · Zona: {{ x.ambulancia_zona || '—' }}</small>

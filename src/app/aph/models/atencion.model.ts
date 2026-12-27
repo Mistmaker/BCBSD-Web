@@ -21,7 +21,7 @@ export interface PersonaParte { nombre: string; documento: string | null; edad: 
 export interface Lote { lote_id: number; lote_codigo: string; lote_caducidad: string; existencia_cantidad: number; }
 export interface Acceso { acceso_accion: string; acceso_registro: string; usuario: string; }
 export interface AtencionFila {
-  atencion_id: number; atencion_orden: number; atencion_estado: EstadoAtencion; fecha: string; hora: string | null; fk_parte_id: number; parte_numero: string; paciente: string; ambulancia: string | null;
+  atencion_id: number; atencion_orden: number; atencion_formulario: string | null; atencion_estado: EstadoAtencion; fecha: string; hora: string | null; fk_parte_id: number; parte_numero: string; paciente: string; ambulancia: string | null;
   estacion_nombre: string | null; tiene_archivo: boolean; inventario_estado: string | null; inventario_codigo: string | null; sppat: boolean; tiene_insumos: boolean; transcribe: string;
 }
 export type Marcas = Record<string, true | string>;
@@ -137,6 +137,7 @@ const c = (campo: string, etiqueta: string, tipo: Campo['tipo'] = 'texto', md = 
 const firma = (cargo: string, documento = false): Campo[] => [c('firma_apellidos', 'Apellidos'), c('firma_nombres', 'Nombres'), documento ? c('firma_documento', 'Número de documento') : c('firma_cargo', cargo), c('firma_firmado', 'Consta la firma en el papel', 'si')];
 
 export const CAMPOS = {
+  formulario: [c('atencion_formulario', 'N.º de formulario impreso en el papel', 'texto', 4, { ayuda: 'Tal como está, con sus ceros. Obligatorio si es SPPAT' })],
   paciente: [
     c('paciente_tipo_documento', 'Tipo de documento', 'opcion', 3, { opciones: DOCUMENTOS, requerido: true }), c('paciente_documento', 'Número de documento'),
     c('paciente_sexo', 'Sexo', 'opcion', 2, { opciones: ['HOMBRE', 'MUJER'], requerido: true }), c('paciente_edad', 'Edad', 'numero', 2, { min: 0, max: 120 }),

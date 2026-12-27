@@ -12,9 +12,9 @@
       <thead><tr><th>Reclamo</th><th>Formulario 002</th><th>Paciente</th><th>Fecha</th><th class="text-end">Total</th><th>Estado</th><th></th></tr></thead>
       <tbody>
         <tr *ngIf="!d.planillas.length"><td colspan="7" class="text-center text-body-secondary">No hay planillas en este mes</td></tr>
-        <tr *ngFor="let p of d.planillas"><td>{{ p.planilla_reclamo }}</td><td>{{ p.planilla_formulario }}</td><td>{{ p.paciente }}<small class="d-block text-body-secondary">{{ p.paciente_documento }}</small></td><td class="text-nowrap">{{ p.evento_fecha | date:'dd/MM/yyyy' }}</td>
+        <tr *ngFor="let p of d.planillas"><td>{{ p.planilla_reclamo }}</td><td>{{ p.planilla_formulario || '—' }}</td><td>{{ p.paciente }}<small class="d-block text-body-secondary">{{ p.paciente_documento }}</small></td><td class="text-nowrap">{{ p.evento_fecha | date:'dd/MM/yyyy' }}</td>
           <td class="text-end">{{ p.total | number:'1.2-2' }}</td><td><c-badge [color]="color(p.planilla_estado)">{{ p.planilla_estado }}</c-badge><small class="d-block text-danger" *ngIf="p.planilla_estado === 'BORRADOR' && p.faltantes.length">Datos pendientes: {{ p.faltantes.length }}</small></td>
-          <td class="text-end"><a cButton color="primary" variant="outline" size="sm" [routerLink]="['./', p.planilla_id]" [attr.aria-label]="'Abrir planilla ' + p.planilla_formulario">Abrir</a></td></tr>
+          <td class="text-end"><a cButton color="primary" variant="outline" size="sm" [routerLink]="['./', p.planilla_id]" [attr.aria-label]="'Abrir la planilla del reclamo ' + p.planilla_reclamo">Abrir</a></td></tr>
       </tbody></table></div>
     <ng-container *ngIf="d.pendientes.length">
       <h2 class="fs-6 fw-semibold mt-3">Hojas 002 con SPPAT sin planilla</h2>

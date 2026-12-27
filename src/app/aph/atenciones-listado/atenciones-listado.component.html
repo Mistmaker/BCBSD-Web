@@ -17,7 +17,7 @@
         <tbody>
           <tr *ngIf="!filas.length"><td colspan="8" class="text-center text-body-secondary">No hay hojas 002 en este período</td></tr>
           <tr *ngFor="let h of filas | filtroGeneral: filtro">
-            <td>{{ h.parte_numero }}<small class="d-block text-body-secondary">Paciente {{ h.atencion_orden }}</small></td>
+            <td>{{ h.parte_numero }}<small class="d-block text-body-secondary">Paciente {{ h.atencion_orden }}{{ h.atencion_formulario ? ' · Formulario ' + h.atencion_formulario : '' }}</small></td>
             <td class="text-nowrap">{{ h.fecha | date:'dd/MM/yyyy' }}<small class="d-block text-body-secondary">{{ h.hora }}</small></td>
             <td>{{ h.paciente }} <c-badge *ngIf="h.sppat" color="info">SPPAT</c-badge></td>
             <td>{{ h.ambulancia }}<small class="d-block text-body-secondary">{{ h.estacion_nombre }}</small></td>
