@@ -104,6 +104,8 @@ export class ParteModel {
 
   /** Solo lectura: quién intervino en cada paso */
   historial?: PasoHistorial[];
+  /** Solo lectura: hojas 002 del parte (sin datos del paciente) */
+  hojas_aph?: { atencion_id: number; atencion_orden: number; atencion_estado: string; ambulancia: string | null }[];
   personal: PartePersonalDetalle[] = [];
   vehiculos: ParteVehiculoDetalle[] = [];
   tipos_auxilio: ParteTipoAuxilioDetalle[] = [];

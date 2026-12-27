@@ -192,6 +192,7 @@ export class ParteMantenimientoComponent implements OnInit, AfterViewInit, OnDes
   }
   get respuesta(): number | null { return minutosRespuesta(this.parte); }
   get esNuevo(): boolean { return !this.parte.parte_id; }
+  get puedeHoja002(): boolean { return !!this.parte.parte_id && ['REGISTRADO', 'FINALIZADO'].includes(this.parte.parte_estado) && this.auth.tienePermiso('APH_ATENCION_REGISTRAR'); }
   get puedeAnular(): boolean { return this.auth.tienePermiso('OPE_PARTE_ANULAR'); }
   /** Solo lectura: anulado, sin privilegio de registro, o finalizado sin privilegio de supervisión */
   get soloLectura(): boolean {

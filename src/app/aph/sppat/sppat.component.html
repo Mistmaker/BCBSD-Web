@@ -1,0 +1,26 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex flex-wrap gap-2 justify-content-between align-items-center"><strong>Planillas SPPAT</strong>
+    <div class="d-flex gap-1"><a cButton color="light" size="sm" routerLink="./tarifas">Tarifas</a><button cButton color="light" size="sm" [disabled]="!vigentes" (click)="descargar()">Descargar matriz (Excel)</button></div></c-card-header>
+  <c-card-body>
+    <c-row class="g-2 mb-3 align-items-center">
+      <c-col xs="6" md="2"><select cSelect [(ngModel)]="mes" (ngModelChange)="cargar()" name="mes" aria-label="Mes"><option *ngFor="let m of meses; let i = index" [ngValue]="i + 1">{{ m }}</option></select></c-col>
+      <c-col xs="6" md="2"><select cSelect [(ngModel)]="anio" (ngModelChange)="cargar()" name="anio" aria-label="Año"><option *ngFor="let a of anios" [ngValue]="a">{{ a }}</option></select></c-col>
+      <c-col md="8" class="text-md-end">{{ vigentes }} planilla(s) · Total solicitado <strong>$ {{ total | number:'1.2-2' }}</strong></c-col>
+    </c-row>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <div class="table-responsive"><table cTable hover small class="align-middle">
+      <thead><tr><th>Reclamo</th><th>Formulario 002</th><th>Paciente</th><th>Fecha</th><th class="text-end">Total</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngIf="!d.planillas.length"><td colspan="7" class="text-center text-body-secondary">No hay planillas en este mes</td></tr>
+        <tr *ngFor="let p of d.planillas"><td>{{ p.planilla_reclamo }}</td><td>{{ p.planilla_formulario }}</td><td>{{ p.paciente }}<small class="d-block text-body-secondary">{{ p.paciente_documento }}</small></td><td class="text-nowrap">{{ p.evento_fecha | date:'dd/MM/yyyy' }}</td>
+          <td class="text-end">{{ p.total | number:'1.2-2' }}</td><td><c-badge [color]="color(p.planilla_estado)">{{ p.planilla_estado }}</c-badge><small class="d-block text-danger" *ngIf="p.planilla_estado === 'BORRADOR' && p.faltantes.length">Datos pendientes: {{ p.faltantes.length }}</small></td>
+          <td class="text-end"><a cButton color="primary" variant="outline" size="sm" [routerLink]="['./', p.planilla_id]" [attr.aria-label]="'Abrir planilla ' + p.planilla_formulario">Abrir</a></td></tr>
+      </tbody></table></div>
+    <ng-container *ngIf="d.pendientes.length">
+      <h2 class="fs-6 fw-semibold mt-3">Hojas 002 con SPPAT sin planilla</h2>
+      <div class="table-responsive"><table cTable small class="align-middle"><thead><tr><th>Hoja</th><th>Fecha</th><th>Paciente</th><th>Estado</th><th></th></tr></thead>
+        <tbody><tr *ngFor="let h of d.pendientes"><td>{{ h.parte_numero }} · Paciente {{ h.atencion_orden }}</td><td>{{ h.atencion_fecha | date:'dd/MM/yyyy' }}</td><td>{{ h.paciente }}</td><td><c-badge [color]="color(h.atencion_estado)">{{ h.atencion_estado }}</c-badge></td>
+          <td class="text-end"><button *ngIf="h.atencion_estado === 'CERRADA' && auth.tienePermiso('APH_SPPAT_GESTIONAR')" cButton color="primary" size="sm" (click)="generar(h.atencion_id)">Generar planilla</button><small class="text-body-secondary" *ngIf="h.atencion_estado !== 'CERRADA'">Falta cerrar la hoja</small></td></tr></tbody></table></div>
+    </ng-container>
+  </c-card-body>
+</c-card>

@@ -25,6 +25,20 @@ export class PdfService {
     return new Promise(fin => this.mostrar(this.http.post(url, cuerpo, { responseType: 'blob' }), fin));
   }
 
+  /** Descarga un archivo del API (Excel, por ejemplo) con el nombre indicado */
+  descargar(url: string, nombre: string): void {
+    this.http.get(url, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = nombre;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      },
+      error: async (e) => { if (e?.status !== 401) Swal.fire('Atención', 'No se pudo descargar. ' + (await mensajeError(e)), 'warning'); },
+    });
+  }
+
   private mostrar(peticion: Observable<Blob>, fin: () => void = () => {}): void {
     // La pestaña se abre de inmediato (dentro del clic) para que el navegador no la bloquee.
     const ventana = window.open('', '_blank');

@@ -743,6 +743,14 @@
           </section>
           </fieldset>
 
+          <!-- HOJAS 002: solo orden y estado; los datos del paciente se ven en la hoja, con su privilegio -->
+          <section class="part-section" *ngIf="parte.hojas_aph?.length || puedeHoja002">
+            <div class="section-title d-flex justify-content-between align-items-center"><span>Hojas 002 (atención prehospitalaria)</span>
+              <a *ngIf="puedeHoja002" cButton size="sm" color="primary" routerLink="/aph/atenciones/nuevo" [queryParams]="{ parte: parte.parte_id }">Registrar hoja 002</a></div>
+            <span class="text-body-secondary" *ngIf="!parte.hojas_aph?.length">Este parte aún no tiene hojas 002.</span>
+            <div *ngFor="let h of parte.hojas_aph" class="mb-1">Paciente {{ h.atencion_orden }}{{ h.ambulancia ? ' · ' + h.ambulancia : '' }} <c-badge [color]="h.atencion_estado === 'CERRADA' ? 'success' : h.atencion_estado === 'BORRADOR' ? 'warning' : 'secondary'">{{ h.atencion_estado }}</c-badge></div>
+          </section>
+
           <!-- HISTORIAL -->
           <section class="part-section" *ngIf="parte.historial?.length">
             <div class="section-title">Quién intervino en este parte</div>
