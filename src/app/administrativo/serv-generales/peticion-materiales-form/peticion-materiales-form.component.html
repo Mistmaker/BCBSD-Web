@@ -90,7 +90,8 @@
                          [(ngModel)]="datos.solicitante_id" (change)="alElegirPersona('solicitante', $event)" [readonly]="!puedeEditar"
                          placeholder="Buscar funcionario..." [class.is-invalid]="validado && !datos.solicitante_id"></ng-select>
               <label cLabel for="cargoSolicitante" class="mt-2">Cargo</label>
-              <input cFormControl id="cargoSolicitante" name="cargoSolicitante" [(ngModel)]="datos.solicitante_cargo" [readonly]="!puedeEditar" />
+              <input cFormControl id="cargoSolicitante" name="cargoSolicitante" [ngModel]="datos.solicitante_cargo" readonly
+                     title="Se toma del puesto de la persona elegida" />
             </c-col>
             <c-col md="6">
               <h6 class="text-body-secondary">Autorizado</h6>
@@ -98,7 +99,8 @@
               <ng-select id="autoriza" name="autoriza" [items]="personal" bindValue="ppersonal_id" bindLabel="nombre_completo"
                          [(ngModel)]="datos.autoriza_id" (change)="alElegirPersona('autoriza', $event)" [readonly]="!puedeEditar" placeholder="Buscar funcionario..."></ng-select>
               <label cLabel for="cargoAutoriza" class="mt-2">Cargo</label>
-              <input cFormControl id="cargoAutoriza" name="cargoAutoriza" [(ngModel)]="datos.autoriza_cargo" [readonly]="!puedeEditar" />
+              <input cFormControl id="cargoAutoriza" name="cargoAutoriza" [ngModel]="datos.autoriza_cargo" readonly
+                     title="Se toma del puesto de la persona elegida" />
             </c-col>
             <c-col md="12">
               <label cLabel for="obs">Observaciones (opcional, se imprimen)</label>

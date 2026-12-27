@@ -84,7 +84,7 @@ export class PeticionMaterialesFormComponent implements OnInit {
     };
   }
 
-  /** Al elegir a una persona se propone su puesto como cargo (editable) */
+  /** Al elegir a una persona se muestra su puesto como cargo (no editable: el API lo asigna desde el puesto) */
   alElegirPersona(campo: 'solicitante' | 'autoriza', persona: PersonalModel | null): void {
     const cargo = campo === 'solicitante' ? 'solicitante_cargo' : 'autoriza_cargo';
     this.datos[cargo] = persona?.puesto_nombre ?? '';

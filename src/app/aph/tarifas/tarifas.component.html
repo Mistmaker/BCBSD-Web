@@ -1,0 +1,26 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex justify-content-between align-items-center"><strong>Tarifas SPPAT</strong>
+    <div class="d-flex gap-1"><button *ngIf="gestiona && !t" cButton color="primary" size="sm" (click)="abrir()">Nueva tarifa</button><a cButton color="light" size="sm" routerLink="../">Volver</a></div></c-card-header>
+  <c-card-body>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <form *ngIf="t as x" (ngSubmit)="guardar()" class="border rounded p-3 mb-4" novalidate>
+      <c-row class="g-2">
+        <c-col md="3"><label cLabel for="cod">Código</label><input cFormControl id="cod" name="cod" [(ngModel)]="x.tarifa_codigo" required /></c-col>
+        <c-col md="9"><label cLabel for="des">Descripción</label><input cFormControl id="des" name="des" [(ngModel)]="x.tarifa_descripcion" required /></c-col>
+        <c-col xs="6" md="3"><label cLabel for="tip">Tipo</label><select cSelect id="tip" name="tip" [(ngModel)]="x.tarifa_tipo" required><option *ngFor="let k of tipos" [ngValue]="k.id">{{ k.nombre }}</option></select></c-col>
+        <c-col xs="6" md="3"><label cLabel for="val">Valor unitario</label><input cFormControl type="number" min="0" step="any" id="val" name="val" [(ngModel)]="x.tarifa_valor" required /></c-col>
+        <c-col md="3"><label cLabel for="est">Estado</label><select cSelect id="est" name="est" [(ngModel)]="x.tarifa_estado"><option value="ACTIVO">ACTIVO</option><option value="INACTIVO">INACTIVO</option></select></c-col>
+        <c-col md="12"><label cLabel for="pro">Productos del inventario que se cobran con esta tarifa</label><ng-select labelForId="pro" name="pro" [items]="productos" bindLabel="nombre" bindValue="producto_id" [multiple]="true" [(ngModel)]="x.productos" placeholder="Buscar productos..."></ng-select></c-col>
+        <c-col md="12"><div class="form-check"><input class="form-check-input" type="checkbox" id="aut" name="aut" [(ngModel)]="x.tarifa_automatica" /><label class="form-check-label" for="aut">Agregar a todas las planillas (por ejemplo, el arranque de la ambulancia)</label></div></c-col>
+      </c-row>
+      <c-alert color="danger" class="mt-3 mb-0" *ngIf="errores.length"><ul class="mb-0"><li *ngFor="let e of errores">{{ e }}</li></ul></c-alert>
+      <div class="mt-3 d-flex gap-2"><button cButton type="submit" color="primary" [disabled]="guardando">Guardar</button><button cButton type="button" color="secondary" variant="outline" (click)="t = null">Cancelar</button></div>
+    </form>
+    <input cFormControl class="mb-3" placeholder="Buscar por código, descripción o producto..." [(ngModel)]="filtro" name="filtro" aria-label="Buscar tarifa" />
+    <div class="table-responsive"><table cTable hover small class="align-middle"><thead><tr><th>Código</th><th>Descripción</th><th>Tipo</th><th class="text-end">Valor</th><th>Productos</th><th>Estado</th><th></th></tr></thead>
+      <tbody><tr *ngIf="!tarifas.length"><td colspan="7" class="text-center text-body-secondary">Aún no hay tarifas</td></tr>
+        <tr *ngFor="let x of tarifas | filtroGeneral: filtro"><td>{{ x.tarifa_codigo }}</td><td>{{ x.tarifa_descripcion }} <c-badge *ngIf="x.tarifa_automatica" color="info">En todas</c-badge></td><td>{{ x.tarifa_tipo }}</td><td class="text-end">{{ x.tarifa_valor | number:'1.2-4' }}</td><td><small>{{ x.cobra }}</small></td>
+          <td><c-badge [color]="x.tarifa_estado === 'ACTIVO' ? 'success' : 'secondary'">{{ x.tarifa_estado }}</c-badge></td><td class="text-end"><button *ngIf="gestiona" cButton color="primary" variant="outline" size="sm" (click)="abrir(x)" [attr.aria-label]="'Editar ' + x.tarifa_codigo">Editar</button></td></tr></tbody></table></div>
+    <small class="text-body-secondary">Cambiar un valor no altera las planillas ya generadas.</small>
+  </c-card-body>
+</c-card>

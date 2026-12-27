@@ -1,0 +1,30 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);"><strong>Inventario - Kardex</strong></c-card-header>
+  <c-card-body>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <c-row class="g-3 mb-3">
+      <c-col md="3"><label cLabel for="bodega">Bodega</label><select cSelect id="bodega" name="bodega" [(ngModel)]="bodega" (ngModelChange)="consultar()"><option [ngValue]="null">Seleccione...</option><option *ngFor="let b of bodegas" [ngValue]="b.bodega_id">{{ b.bodega_nombre }}</option></select></c-col>
+      <c-col md="5"><label cLabel for="producto">Producto</label><ng-select labelForId="producto" name="producto" [items]="productos" bindLabel="etiqueta" bindValue="producto_id" [(ngModel)]="producto" (ngModelChange)="consultar()" placeholder="Buscar producto..."></ng-select></c-col>
+      <c-col md="2"><label cLabel for="desde">Desde</label><input cFormControl type="date" id="desde" name="desde" [(ngModel)]="desde" (ngModelChange)="consultar()" /></c-col>
+      <c-col md="2"><label cLabel for="hasta">Hasta</label><input cFormControl type="date" id="hasta" name="hasta" [(ngModel)]="hasta" (ngModelChange)="consultar()" /></c-col>
+    </c-row>
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+    <p class="text-body-secondary" *ngIf="!kardex && !cargando">Seleccione la bodega y el producto.</p>
+    <div class="table-responsive" *ngIf="kardex && !cargando">
+      <table cTable hover small class="align-middle">
+        <thead><tr><th>Registro</th><th>Documento</th><th>Concepto</th><th>Lote</th><th class="text-end">Entrada</th><th class="text-end">Salida</th><th class="text-end">Costo</th><th class="text-end">Saldo</th><th class="text-end">Costo prom.</th><th class="text-end">Valor</th></tr></thead>
+        <tbody>
+          <tr *ngIf="desde" class="text-body-secondary"><td colspan="7">Saldo anterior</td><td class="text-end">{{ kardex.anterior.saldo | number }}</td><td class="text-end">{{ kardex.anterior.promedio | number:'1.2-4' }}</td><td></td></tr>
+          <tr *ngIf="!kardex.movimientos.length"><td colspan="10" class="text-center text-body-secondary">Sin movimientos en el período</td></tr>
+          <tr *ngFor="let m of kardex.movimientos">
+            <td class="text-nowrap">{{ m.kardex_registro | date:'dd/MM/yyyy HH:mm' }}</td><td class="text-nowrap"><a [routerLink]="['../movimientos', m.documento_id]">{{ m.documento_codigo }}</a></td>
+            <td>{{ m.kardex_concepto }}<small class="d-block text-body-secondary" *ngIf="m.documento_referencia">{{ m.documento_referencia }}</small></td><td>{{ m.lote_codigo }}</td>
+            <td class="text-end">{{ m.kardex_entrada ? (m.kardex_entrada | number) : '' }}</td><td class="text-end">{{ m.kardex_salida ? (m.kardex_salida | number) : '' }}</td><td class="text-end">{{ m.kardex_costo | number:'1.2-4' }}</td>
+            <td class="text-end fw-semibold">{{ m.kardex_saldo | number }}</td><td class="text-end">{{ m.kardex_promedio | number:'1.2-4' }}</td><td class="text-end">{{ m.kardex_saldo * m.kardex_promedio | number:'1.2-2' }}</td>
+          </tr>
+        </tbody>
+        <tfoot *ngIf="kardex.movimientos.length"><tr><th colspan="4" class="text-end">Totales del período</th><th class="text-end">{{ entradas | number }}</th><th class="text-end">{{ salidas | number }}</th><th colspan="4"></th></tr></tfoot>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>

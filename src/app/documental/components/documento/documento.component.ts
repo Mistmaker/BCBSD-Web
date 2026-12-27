@@ -50,9 +50,14 @@ export class DocumentoComponent implements OnInit {
     return this.detalle?.acciones ?? [];
   }
 
+  /** Lista guardada: un arreglo nuevo en cada detección de cambios hace que ng-select pierda el clic sobre la opción */
+  private destinoMemo: { usuarios: UsuarioDocumental[]; valor: UsuarioDocumental[] } | null = null;
   get usuariosDestino(): UsuarioDocumental[] {
-    const yo = this.auth.getUsuarioId();
-    return this.usuarios.filter(u => u.usuario_id !== yo);
+    if (this.destinoMemo?.usuarios !== this.usuarios) {
+      const yo = this.auth.getUsuarioId();
+      this.destinoMemo = { usuarios: this.usuarios, valor: this.usuarios.filter(u => u.usuario_id !== yo) };
+    }
+    return this.destinoMemo.valor;
   }
 
   cargar(): void {

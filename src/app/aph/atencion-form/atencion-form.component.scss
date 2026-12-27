@@ -1,0 +1,8 @@
+.seccion { border: 1px solid var(--cui-border-color); border-radius: 6px; margin-bottom: 1rem; scroll-margin-top: 130px; }
+.seccion > header { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; align-items: center; padding: .45rem .75rem; background: var(--cui-tertiary-bg); border-radius: 6px 6px 0 0; font-weight: 600; }
+.seccion > .cuerpo { padding: .75rem; }
+.sub { font-weight: 600; margin: 1rem 0 .4rem; font-size: .9rem; }
+.barra { position: sticky; bottom: 0; z-index: 5; background: var(--cui-body-bg); border-top: 1px solid var(--cui-border-color); padding: .6rem 0; }
+.signos input { min-width: 60px; padding-inline: .35rem; }
+.signos input[type='time'] { min-width: 96px; }
+.signos th { font-size: .8rem; font-weight: 600; }

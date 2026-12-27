@@ -66,7 +66,8 @@ export class VehiculosMantenimientoComponent implements OnInit {
         complete: () => console.info('complete')
       })
     }
-    this._personalService.getAll().subscribe({
+    // Custodio: todo el personal EN FUNCIONES (también hay custodios administrativos)
+    this._personalService.getTodos().subscribe({
       next: (data) => {
         this.personal = data;
 

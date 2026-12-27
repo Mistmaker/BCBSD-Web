@@ -1,0 +1,40 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex justify-content-between align-items-center">
+    <strong>Inventario - Productos</strong>
+    <button *ngIf="!p && auth.tienePermiso('INV_PRODUCTO_GESTIONAR')" cButton color="primary" size="sm" (click)="abrir()"><i class="fa-solid fa-plus"></i> Nuevo producto</button>
+  </c-card-header>
+  <c-card-body>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <form *ngIf="p as x" (ngSubmit)="guardar()" class="border rounded p-3 mb-4" novalidate>
+      <h2 class="fs-6 fw-semibold">{{ x.producto_id ? 'Editar producto' : 'Nuevo producto' }}</h2>
+      <c-row class="g-3">
+        <c-col md="3"><label cLabel for="codigo">Código</label><input cFormControl id="codigo" name="codigo" [(ngModel)]="x.producto_codigo" required [class.is-invalid]="validado && !x.producto_codigo.trim()" /></c-col>
+        <c-col md="6"><label cLabel for="nombre">Nombre</label><input cFormControl id="nombre" name="nombre" [(ngModel)]="x.producto_nombre" required [class.is-invalid]="validado && !x.producto_nombre.trim()" /></c-col>
+        <c-col md="3"><label cLabel for="tipo">Tipo</label><select cSelect id="tipo" name="tipo" [(ngModel)]="x.producto_tipo"><option *ngFor="let t of tipos" [value]="t">{{ t }}</option></select></c-col>
+        <c-col md="3"><label cLabel for="presentacion">Presentación</label><input cFormControl id="presentacion" name="presentacion" [(ngModel)]="x.producto_presentacion" placeholder="Frasco 500 ml, ampolla..." /></c-col>
+        <c-col md="3"><label cLabel for="concentracion">Concentración</label><input cFormControl id="concentracion" name="concentracion" [(ngModel)]="x.producto_concentracion" /></c-col>
+        <c-col md="3"><label cLabel for="categoria">Categoría</label><input cFormControl id="categoria" name="categoria" [(ngModel)]="x.producto_categoria" list="categorias" /><datalist id="categorias"><option *ngFor="let c of categorias" [value]="c"></option></datalist></c-col>
+        <c-col md="3"><label cLabel for="unidad">Unidad en que se cuenta</label><input cFormControl id="unidad" name="unidad" [(ngModel)]="x.producto_unidad" list="unidades" /><datalist id="unidades"><option *ngFor="let u of unidades" [value]="u"></option></datalist></c-col>
+        <c-col md="6"><div class="form-check"><input class="form-check-input" type="checkbox" id="lote" name="lote" [(ngModel)]="x.producto_controla_lote" /><label class="form-check-label" for="lote">Controla lote y fecha de caducidad</label></div>
+          <small class="text-body-secondary">No se puede cambiar después del primer movimiento.</small></c-col>
+        <c-col md="3"><label cLabel for="estado">Estado</label><select cSelect id="estado" name="estado" [(ngModel)]="x.producto_estado"><option value="ACTIVO">ACTIVO</option><option value="INACTIVO">INACTIVO</option></select></c-col>
+      </c-row>
+      <div class="mt-3 d-flex gap-2"><button cButton type="submit" color="primary" [disabled]="guardando">Guardar</button><button cButton type="button" color="secondary" variant="outline" (click)="p = null">Cancelar</button></div>
+    </form>
+    <input cFormControl class="mb-3" placeholder="Buscar por código, nombre o categoría..." [(ngModel)]="filtro" name="filtro" aria-label="Buscar producto" />
+    <div class="table-responsive">
+      <table cTable hover small class="align-middle">
+        <thead><tr><th>Código</th><th>Producto</th><th>Tipo</th><th>Categoría</th><th>Lote</th><th class="text-end">Existencia total</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngIf="!productos.length"><td colspan="8" class="text-center text-body-secondary">Aún no hay productos</td></tr>
+          <tr *ngFor="let x of productos | filtroGeneral: filtro">
+            <td>{{ x.producto_codigo }}</td><td>{{ x.producto_nombre }}<small class="d-block text-body-secondary">{{ x.producto_concentracion }} {{ x.producto_presentacion }}</small></td>
+            <td>{{ x.producto_tipo }}</td><td>{{ x.producto_categoria }}</td><td>{{ x.producto_controla_lote ? 'Sí' : 'No' }}</td><td class="text-end">{{ x.existencia | number }} {{ x.producto_unidad }}</td>
+            <td><c-badge [color]="x.producto_estado === 'ACTIVO' ? 'success' : 'secondary'">{{ x.producto_estado }}</c-badge></td>
+            <td class="text-end"><button *ngIf="auth.tienePermiso('INV_PRODUCTO_GESTIONAR')" cButton color="primary" variant="outline" size="sm" (click)="abrir(x)" [attr.aria-label]="'Editar ' + x.producto_nombre">Editar</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>

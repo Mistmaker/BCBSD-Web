@@ -33,8 +33,14 @@ export class OrganigramaComponent implements OnInit {
   get sinSiglas(): number { return this.unidades.filter(u => u.direccion_estado !== 'INACTIVO' && !u.direccion_siglas).length; }
   get sinTitular(): number { return this.unidades.filter(u => u.direccion_estado !== 'INACTIVO' && !u.titular_usuario_id).length; }
 
+  /** Lista guardada: un arreglo nuevo en cada detección de cambios hace que ng-select pierda el clic sobre la opción */
+  private superioresMemo: { unidades: UnidadDocumental[]; id: number | null; valor: UnidadDocumental[] } | null = null;
   get superiores(): UnidadDocumental[] {
-    return superioresPosibles(this.unidades, this.editando?.direccion_id ?? null);
+    const id = this.editando?.direccion_id ?? null;
+    if (this.superioresMemo?.unidades !== this.unidades || this.superioresMemo.id !== id) {
+      this.superioresMemo = { unidades: this.unidades, id, valor: superioresPosibles(this.unidades, id) };
+    }
+    return this.superioresMemo.valor;
   }
 
   ngOnInit(): void {

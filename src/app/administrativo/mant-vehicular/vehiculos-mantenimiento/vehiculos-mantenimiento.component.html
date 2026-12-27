@@ -105,7 +105,7 @@
 
           <c-col md="12">
             <label cLabel for="custodio">Custodio</label>
-            <ng-select name="custodio" id="custodio" [items]="personal" bindLabel="nombre_completo" bindValue="ppersonal_id" [(ngModel)]="vehiculo.custodio_id" placeholder="Buscar solicitante..." [searchable]="true" [clearable]="true" required #personalSelect="ngModel" [ngClass]="{ 'is-invalid': personalSelect.invalid && personalSelect.touched }">
+            <ng-select name="custodio" id="custodio" [items]="personal" bindLabel="nombre_completo" bindValue="ppersonal_id" [(ngModel)]="vehiculo.custodio_id" placeholder="Buscar custodio..." [searchable]="true" [clearable]="true" required #personalSelect="ngModel" [ngClass]="{ 'is-invalid': personalSelect.invalid && personalSelect.touched }">
 
               <ng-template ng-label-tmp let-item="item">
                 {{ item.persona_apellidos }} {{ item.persona_nombres }} - {{ item.puesto_nombre }} (ID: {{ item.persona_doc_identidad }})

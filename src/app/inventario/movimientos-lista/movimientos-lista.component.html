@@ -1,0 +1,37 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <strong>Inventario - Ingresos y egresos</strong>
+    <div class="d-flex flex-wrap gap-1">
+      <ng-container *ngIf="auth.tienePermiso('INV_MOVIMIENTO_REGISTRAR')">
+        <a cButton color="light" size="sm" routerLink="./nuevo" [queryParams]="{ tipo: 'INGRESO' }">Ingreso</a>
+        <a cButton color="light" size="sm" routerLink="./nuevo" [queryParams]="{ tipo: 'EGRESO' }">Egreso</a>
+        <a cButton color="light" size="sm" routerLink="./nuevo" [queryParams]="{ tipo: 'TRANSFERENCIA' }">Transferencia</a>
+      </ng-container>
+      <a *ngIf="auth.tienePermiso('INV_AJUSTAR')" cButton color="light" size="sm" routerLink="./nuevo" [queryParams]="{ tipo: 'AJUSTE' }">Ajuste por conteo</a>
+    </div>
+  </c-card-header>
+  <c-card-body>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <c-row class="g-2 mb-3">
+      <c-col md="6"><input cFormControl placeholder="Buscar por número, comprobante, bodega o motivo..." [(ngModel)]="filtro" name="filtro" aria-label="Buscar movimiento" /></c-col>
+      <c-col md="2"><select cSelect [(ngModel)]="consulta.tipo" (ngModelChange)="cargar()" name="tipo" aria-label="Tipo"><option value="">Todos los tipos</option><option *ngFor="let t of tipos" [value]="t">{{ t }}</option></select></c-col>
+      <c-col md="2"><select cSelect [(ngModel)]="consulta.estado" (ngModelChange)="cargar()" name="estado" aria-label="Estado"><option value="">Todos los estados</option><option>BORRADOR</option><option>CONFIRMADO</option><option>ANULADO</option></select></c-col>
+      <c-col md="2"><select cSelect [(ngModel)]="consulta.anio" (ngModelChange)="cargar()" name="anio" aria-label="Año"><option *ngFor="let a of anios" [ngValue]="a">{{ a }}</option></select></c-col>
+    </c-row>
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+    <div class="table-responsive" *ngIf="!cargando">
+      <table cTable hover small class="align-middle">
+        <thead><tr><th>Número</th><th>Fecha</th><th>Tipo</th><th>Motivo</th><th>Sale de</th><th>Entra a</th><th>Comprobante</th><th class="text-end">Ítems</th><th>Registró</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngIf="!movimientos.length"><td colspan="11" class="text-center text-body-secondary">No hay movimientos con esos filtros</td></tr>
+          <tr *ngFor="let m of movimientos | filtroGeneral: filtro">
+            <td class="fw-semibold text-nowrap">{{ m.documento_codigo }}</td><td class="text-nowrap">{{ m.documento_fecha }}</td><td>{{ m.documento_tipo }}</td><td>{{ m.motivo_nombre || '—' }}</td><td>{{ m.origen_nombre || '—' }}</td>
+            <td>{{ m.destino_nombre || '—' }}</td><td>{{ m.documento_referencia }}</td><td class="text-end">{{ m.items }}</td><td>{{ m.usuario_registra }}</td><td><c-badge [color]="colorEstado(m.documento_estado)">{{ m.documento_estado }}</c-badge></td>
+            <td class="text-end text-nowrap"><button cButton color="secondary" variant="outline" size="sm" class="me-1" (click)="imprimir(m)" [attr.aria-label]="'Imprimir acta ' + m.documento_codigo">Acta</button>
+              <a cButton color="primary" variant="outline" size="sm" [routerLink]="['./', m.documento_id]" [attr.aria-label]="'Abrir ' + m.documento_codigo">{{ m.documento_estado === 'BORRADOR' ? 'Editar' : 'Ver' }}</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>

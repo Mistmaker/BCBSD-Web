@@ -1,0 +1,44 @@
+<c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+<c-card class="mb-4" *ngIf="p as x">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <div><strong>Planilla SPPAT · Reclamo {{ x.planilla_reclamo }}</strong> <c-badge class="ms-2" [color]="color(x.planilla_estado)">{{ x.planilla_estado }}</c-badge></div>
+    <div class="d-flex flex-wrap gap-1"><button cButton color="light" size="sm" (click)="imprimir()">Imprimir planilla</button>
+      <button *ngIf="gestiona && x.planilla_estado === 'PRESENTADA'" cButton color="light" size="sm" (click)="enviar('REABRIR')">Reabrir</button>
+      <button *ngIf="gestiona && x.planilla_estado !== 'ANULADA'" cButton color="light" size="sm" (click)="enviar('ANULAR')">Anular</button>
+      <a cButton color="light" size="sm" routerLink="../" [queryParams]="{ anio: x.planilla_anio, mes: x.planilla_mes }">Volver</a></div>
+  </c-card-header>
+  <c-card-body>
+    <c-alert color="secondary" *ngIf="x.planilla_estado === 'ANULADA'">Anulada: {{ x.planilla_anulado_motivo }}</c-alert>
+    <p><strong>{{ x.paciente }}</strong> · {{ x.paciente_documento || 'Sin identificación' }} · {{ x.edad ?? '—' }} años · Hoja 002 del parte {{ x.parte_numero }}, paciente {{ x.atencion_orden }}</p>
+    <c-alert color="warning" *ngIf="x.planilla_estado === 'BORRADOR' && x.faltantes.length"><strong>Para presentarla falta</strong> (según lo último guardado):<ul class="mb-0"><li *ngFor="let f of x.faltantes">{{ f }}</li></ul></c-alert>
+    <form (ngSubmit)="enviar()" novalidate>
+      <fieldset [disabled]="!editable || ocupado">
+        <c-row class="g-2">
+          <c-col xs="6" md="2"><label cLabel for="rec">N.º de reclamo</label><input cFormControl type="number" min="1" id="rec" name="rec" [(ngModel)]="x.planilla_reclamo" required /></c-col>
+          <c-col md="4"><label cLabel for="for">N.º de formulario 002</label><input cFormControl id="for" name="for" [(ngModel)]="x.planilla_formulario" required /></c-col>
+          <c-col xs="6" md="3"><label cLabel for="fev">Fecha del evento</label><input cFormControl type="date" id="fev" name="fev" [(ngModel)]="x.evento_fecha" required /></c-col>
+          <c-col xs="6" md="3"><label cLabel for="hev">Hora del evento</label><input cFormControl type="time" id="hev" name="hev" [(ngModel)]="x.evento_hora" required /></c-col>
+          <c-col md="3"><label cLabel for="ciu">Ciudad del evento</label><input cFormControl id="ciu" name="ciu" [(ngModel)]="x.evento_ciudad" required /></c-col>
+          <c-col xs="6" md="3"><label cLabel for="nac">Fecha de nacimiento</label><input cFormControl type="date" id="nac" name="nac" [(ngModel)]="x.planilla_nacimiento" required /></c-col>
+          <c-col xs="6" md="3"><label cLabel for="c1">Diagnóstico 1 (CIE-10)</label><input cFormControl id="c1" name="c1" [(ngModel)]="x.planilla_cie1" required /></c-col>
+          <c-col xs="6" md="3"><label cLabel for="c2">Diagnóstico 2 (CIE-10)</label><input cFormControl id="c2" name="c2" [(ngModel)]="x.planilla_cie2" /></c-col>
+        </c-row>
+        <div class="d-flex justify-content-between align-items-center border-bottom mt-4 mb-2 pb-1"><strong>Ítems que se cobran</strong><button *ngIf="editable" cButton type="button" color="primary" size="sm" (click)="agregar()">Agregar ítem</button></div>
+        <datalist id="tarifas"><option *ngFor="let t of tarifas" [value]="t.tarifa_codigo">{{ t.tarifa_descripcion }}</option></datalist>
+        <div class="table-responsive"><table cTable small class="align-middle">
+          <thead><tr><th style="min-width: 130px;">Código</th><th style="min-width: 280px;">Descripción</th><th style="min-width: 140px;">Tipo</th><th style="min-width: 90px;">Cantidad</th><th style="min-width: 100px;">Valor unitario</th><th class="text-end">Total</th><th *ngIf="editable"></th></tr></thead>
+          <tbody><tr *ngFor="let d of x.detalle; let i = index" [class.table-warning]="incompleto(d)">
+            <td><input cFormControl sizing="sm" list="tarifas" [name]="'k' + i" [(ngModel)]="d.detalle_codigo" (change)="ponerTarifa(d)" [attr.aria-label]="'Código ' + (i + 1)" /></td>
+            <td><input cFormControl sizing="sm" [name]="'d' + i" [(ngModel)]="d.detalle_descripcion" [attr.aria-label]="'Descripción ' + (i + 1)" /></td>
+            <td><select cSelect sizing="sm" [name]="'t' + i" [(ngModel)]="d.detalle_tipo" [attr.aria-label]="'Tipo ' + (i + 1)"><option [ngValue]="null"></option><option *ngFor="let t of tipos" [ngValue]="t.id">{{ t.nombre }}</option></select></td>
+            <td><input cFormControl sizing="sm" type="number" min="0" step="any" [name]="'q' + i" [(ngModel)]="d.detalle_cantidad" [attr.aria-label]="'Cantidad ' + (i + 1)" /></td>
+            <td><input cFormControl sizing="sm" type="number" min="0" step="any" [name]="'v' + i" [(ngModel)]="d.detalle_valor" [attr.aria-label]="'Valor unitario ' + (i + 1)" /></td>
+            <td class="text-end">{{ totalItem(d) | number:'1.2-2' }}</td>
+            <td *ngIf="editable" class="text-end"><button cButton type="button" color="danger" variant="ghost" size="sm" (click)="x.detalle.splice(i, 1)" [attr.aria-label]="'Quitar ítem ' + (i + 1)">Quitar</button></td></tr></tbody>
+          <tfoot><tr><th colspan="5" class="text-end">Total</th><th class="text-end">{{ total | number:'1.2-2' }}</th><th *ngIf="editable"></th></tr></tfoot></table></div>
+        <label cLabel for="obs">Observaciones</label><textarea cFormControl id="obs" name="obs" rows="2" [(ngModel)]="x.planilla_observaciones"></textarea>
+      </fieldset>
+      <div class="d-flex gap-2 mt-3" *ngIf="editable"><button cButton type="submit" color="primary" [disabled]="ocupado">Guardar</button><button cButton type="button" color="success" [disabled]="ocupado" (click)="enviar('PRESENTAR')">Guardar y marcar presentada</button></div>
+    </form>
+  </c-card-body>
+</c-card>

@@ -19,6 +19,11 @@ const routes: Routes = [
     }, canActivate: [AuthGuard]
   },
   {
+    path: 'despacho',
+    loadComponent: () => import('./despacho/despacho.component').then(m => m.DespachoComponent),
+    data: { permiso: 'OPE_DESPACHO', title: 'Despacho de emergencias' }, canActivate: [AuthGuard, permisoGuard]
+  },
+  {
     path: 'partes',
     loadComponent: () => import('./parte-listado/parte-listado.component').then(m => m.ParteListadoComponent),
     data: { permiso: 'OPE_PARTES', title: 'Partes de servicio' }, canActivate: [AuthGuard, permisoGuard]

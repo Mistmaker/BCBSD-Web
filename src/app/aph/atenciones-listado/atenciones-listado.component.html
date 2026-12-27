@@ -1,0 +1,33 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex justify-content-between align-items-center">
+    <strong>Atención prehospitalaria - Hojas 002</strong>
+    <a *ngIf="auth.tienePermiso('APH_ATENCION_REGISTRAR')" cButton routerLink="./nuevo" color="primary" size="sm"><i class="fa-solid fa-plus"></i> Nueva hoja 002</a>
+  </c-card-header>
+  <c-card-body>
+    <c-row class="g-2 mb-3">
+      <c-col md="8"><input cFormControl placeholder="Buscar por parte, paciente, ambulancia o estado..." [(ngModel)]="filtro" name="filtro" aria-label="Buscar hoja 002" /></c-col>
+      <c-col xs="6" md="2"><select cSelect [(ngModel)]="mes" (ngModelChange)="cargar()" name="mes" aria-label="Mes"><option [ngValue]="null">Todo el año</option><option *ngFor="let m of meses; let i = index" [ngValue]="i + 1">{{ m }}</option></select></c-col>
+      <c-col xs="6" md="2"><select cSelect [(ngModel)]="anio" (ngModelChange)="cargar()" name="anio" aria-label="Año"><option *ngFor="let a of anios" [ngValue]="a">{{ a }}</option></select></c-col>
+    </c-row>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+    <div class="table-responsive" *ngIf="!cargando && !error">
+      <table cTable hover small class="align-middle">
+        <thead><tr><th>Parte</th><th>Fecha</th><th>Paciente</th><th>Ambulancia</th><th>Estado</th><th>Insumos</th><th>Transcribe</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngIf="!filas.length"><td colspan="8" class="text-center text-body-secondary">No hay hojas 002 en este período</td></tr>
+          <tr *ngFor="let h of filas | filtroGeneral: filtro">
+            <td>{{ h.parte_numero }}<small class="d-block text-body-secondary">Paciente {{ h.atencion_orden }}{{ h.atencion_formulario ? ' · Formulario ' + h.atencion_formulario : '' }}</small></td>
+            <td class="text-nowrap">{{ h.fecha | date:'dd/MM/yyyy' }}<small class="d-block text-body-secondary">{{ h.hora }}</small></td>
+            <td>{{ h.paciente }} <c-badge *ngIf="h.sppat" color="info">SPPAT</c-badge></td>
+            <td>{{ h.ambulancia }}<small class="d-block text-body-secondary">{{ h.estacion_nombre }}</small></td>
+            <td><c-badge [color]="color(h.atencion_estado)">{{ h.atencion_estado }}</c-badge><small class="d-block text-body-secondary" *ngIf="h.atencion_estado === 'BORRADOR' && !h.tiene_archivo">Falta el escaneado</small></td>
+            <td><c-badge *ngIf="h.inventario as i" [color]="i.color">{{ i.texto }}</c-badge></td>
+            <td>{{ h.transcribe }}</td>
+            <td class="text-end"><a cButton [routerLink]="['./', h.atencion_id]" color="primary" variant="outline" size="sm" [attr.aria-label]="'Abrir la hoja ' + h.parte_numero + ' paciente ' + h.atencion_orden">Abrir</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>

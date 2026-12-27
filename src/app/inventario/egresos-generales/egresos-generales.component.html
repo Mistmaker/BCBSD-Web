@@ -1,0 +1,80 @@
+<c-card class="mb-4" *ngIf="!egreso">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);"><strong>Inventario - Egresos de la bodega general</strong></c-card-header>
+  <c-card-body>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <c-alert color="warning" *ngIf="cambios.length">
+      <strong>Egresos que cambiaron en el sistema financiero después de ingresar aquí.</strong> Las existencias no se modifican solas: revise y, si corresponde, anule el ingreso y regístrelo de nuevo.
+      <ul class="mb-0"><li *ngFor="let c of cambios"><a [routerLink]="['../movimientos', c.documento_id]">{{ c.documento_codigo }}</a>: {{ c.cambios.join('; ') }}</li></ul>
+    </c-alert>
+    <form (ngSubmit)="buscar()"><c-row class="g-2 mb-3 align-items-end">
+      <c-col md="5"><label cLabel for="buscar">Buscar</label><input cFormControl id="buscar" name="buscar" [(ngModel)]="filtro.buscar" placeholder="Comprobante, documento, detalle o departamento" /></c-col>
+      <c-col md="2"><label cLabel for="desde">Desde</label><input cFormControl type="date" id="desde" name="desde" [(ngModel)]="filtro.desde" /></c-col>
+      <c-col md="2"><label cLabel for="hasta">Hasta</label><input cFormControl type="date" id="hasta" name="hasta" [(ngModel)]="filtro.hasta" /></c-col>
+      <c-col md="3"><button cButton type="submit" color="primary" [disabled]="cargando">Buscar</button></c-col>
+    </c-row></form>
+    <p class="small text-body-secondary">Solo se muestran egresos aprobados. Sin fechas, los de los últimos 60 días.</p>
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Consultando el sistema financiero...</div>
+    <div class="table-responsive" *ngIf="!cargando && !error">
+      <table cTable hover small class="align-middle">
+        <thead><tr><th>Comprobante</th><th>Fecha</th><th>Solicita</th><th>Documento</th><th>Detalle</th><th>Ingreso</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngIf="!egresos.length"><td colspan="7" class="text-center text-body-secondary">No hay egresos aprobados con esos filtros</td></tr>
+          <tr *ngFor="let e of egresos">
+            <td class="fw-semibold">{{ e.comprobante }}</td><td class="text-nowrap">{{ e.fecha }}</td><td>{{ e.departamento || '—' }}</td><td>{{ e.documento }}</td><td>{{ e.detalle }}</td>
+            <td><a *ngIf="e.documento_id; else pendiente" [routerLink]="['../movimientos', e.documento_id]">{{ e.documento_codigo }}</a><ng-template #pendiente><c-badge color="warning">SIN INGRESAR</c-badge></ng-template></td>
+            <td class="text-end"><button *ngIf="!e.documento_id" cButton color="primary" size="sm" (click)="abrir(e)" [attr.aria-label]="'Recibir egreso ' + e.comprobante">Recibir</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>
+
+<c-card class="mb-4" *ngIf="egreso as e">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex justify-content-between align-items-center">
+    <strong>Recibir egreso {{ e.comprobante }} del {{ e.fecha }}</strong><button cButton color="light" size="sm" (click)="egreso = null">Volver</button></c-card-header>
+  <c-card-body>
+    <p class="text-body-secondary">{{ e.departamento }} · {{ e.documento }} · {{ e.detalle }}</p>
+    <form (ngSubmit)="registrar()" novalidate>
+      <c-row class="g-3">
+        <c-col md="5"><label cLabel for="bodega">Bodega que recibe</label><select cSelect id="bodega" name="bodega" [(ngModel)]="r.fk_bodega_destino_id" required>
+          <option [ngValue]="null">Seleccione la bodega...</option><option *ngFor="let b of cat?.bodegas" [ngValue]="b.bodega_id">{{ b.bodega_nombre }}</option></select></c-col>
+        <c-col md="3"><label cLabel for="fecha">Fecha de recepción</label><input cFormControl type="date" id="fecha" name="fecha" [(ngModel)]="r.documento_fecha" required /></c-col>
+      </c-row>
+      <div class="border rounded p-3 mt-3" *ngFor="let l of r.lineas; let i = index">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><strong>{{ i + 1 }}. {{ l.nombre }}</strong>
+          <span>Egreso: {{ l.cantidad | number }} {{ l.unidad }} a {{ l.costo | number:'1.2-4' }}</span></div>
+        <c-row class="g-2">
+          <c-col md="5" *ngIf="!l.nuevo"><label cLabel [for]="'prod' + i">Producto del catálogo</label>
+            <ng-select [labelForId]="'prod' + i" [name]="'prod' + i" [items]="productos" bindLabel="etiqueta" bindValue="producto_id" [(ngModel)]="l.producto_id" placeholder="Buscar producto..." required></ng-select>
+            <button *ngIf="!l.producto_id && auth.tienePermiso('INV_PRODUCTO_GESTIONAR')" cButton type="button" color="link" size="sm" class="p-0" (click)="crearProducto(l)">No existe: crearlo</button></c-col>
+          <ng-container *ngIf="l.nuevo as n">
+            <c-col md="2"><label cLabel [for]="'ncod' + i">Código nuevo</label><input cFormControl [id]="'ncod' + i" [name]="'ncod' + i" [(ngModel)]="n.producto_codigo" required /></c-col>
+            <c-col md="3"><label cLabel [for]="'nnom' + i">Nombre</label><input cFormControl [id]="'nnom' + i" [name]="'nnom' + i" [(ngModel)]="n.producto_nombre" required />
+              <div class="form-check"><input class="form-check-input" type="checkbox" [id]="'nlote' + i" [name]="'nlote' + i" [(ngModel)]="n.producto_controla_lote" /><label class="form-check-label" [for]="'nlote' + i">Controla lote y caducidad</label></div>
+              <button cButton type="button" color="link" size="sm" class="p-0" (click)="l.nuevo = null">Elegir del catálogo</button></c-col>
+          </ng-container>
+          <c-col md="2"><label cLabel [for]="'factor' + i">Unidades por cada {{ l.unidad || 'una' }}</label><input cFormControl type="number" min="0" step="any" [id]="'factor' + i" [name]="'factor' + i" [(ngModel)]="l.factor" (ngModelChange)="proponer(l)" required />
+            <small class="text-body-secondary">Deben llegar {{ esperado(l) | number }} a {{ costoUnitario(l) | number:'1.2-6' }}</small></c-col>
+          <c-col md="5"><span cLabel>Recibido</span>
+            <div class="d-flex gap-1 mb-1" *ngFor="let x of l.recibido; let j = index">
+              <input cFormControl type="number" min="0" step="any" [name]="'q' + i + '_' + j" [(ngModel)]="x.cantidad" placeholder="Cantidad" [attr.aria-label]="'Cantidad recibida ' + (i + 1) + '.' + (j + 1)" />
+              <ng-container *ngIf="conLote(l)"><input cFormControl [name]="'lo' + i + '_' + j" [(ngModel)]="x.lote_codigo" placeholder="Lote" [attr.aria-label]="'Lote ' + (i + 1) + '.' + (j + 1)" />
+                <input cFormControl type="date" [name]="'ca' + i + '_' + j" [(ngModel)]="x.lote_caducidad" [attr.aria-label]="'Caducidad ' + (i + 1) + '.' + (j + 1)" /></ng-container>
+              <button *ngIf="j > 0" cButton type="button" color="danger" variant="outline" size="sm" (click)="l.recibido!.splice(j, 1)">Quitar</button>
+            </div>
+            <button *ngIf="conLote(l)" cButton type="button" color="link" size="sm" class="p-0" (click)="agregarLote(l)">Agregar otro lote</button></c-col>
+        </c-row>
+      </div>
+      <c-row class="g-3 mt-1">
+        <c-col md="3"><label cLabel for="entrega">Entrega</label><input cFormControl id="entrega" name="entrega" [(ngModel)]="r.entrega_nombre" placeholder="Nombre" /></c-col>
+        <c-col md="3"><label cLabel for="entregac">Cargo de quien entrega</label><input cFormControl id="entregac" name="entregac" [(ngModel)]="r.entrega_cargo" /></c-col>
+        <c-col md="3"><label cLabel for="recibe">Recibe</label><input cFormControl id="recibe" name="recibe" [(ngModel)]="r.recibe_nombre" placeholder="Nombre" /></c-col>
+        <c-col md="3"><label cLabel for="recibec">Cargo de quien recibe</label><input cFormControl id="recibec" name="recibec" [(ngModel)]="r.recibe_cargo" /></c-col>
+        <c-col md="12"><label cLabel for="obs">Observaciones</label><textarea cFormControl id="obs" name="obs" rows="2" [(ngModel)]="r.documento_observaciones" placeholder="Obligatorio si no llegó todo"></textarea></c-col>
+      </c-row>
+      <c-alert color="danger" class="mt-3" *ngIf="errores.length"><ul class="mb-0"><li *ngFor="let x of errores">{{ x }}</li></ul></c-alert>
+      <button cButton type="submit" color="primary" class="mt-3" [disabled]="guardando">Registrar ingreso</button>
+    </form>
+  </c-card-body>
+</c-card>

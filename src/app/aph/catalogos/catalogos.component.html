@@ -1,0 +1,44 @@
+<c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex justify-content-between align-items-center"><strong>Ambulancias</strong>
+    <button *ngIf="!amb" cButton color="primary" size="sm" (click)="abrirAmbulancia()">Agregar ambulancia</button></c-card-header>
+  <c-card-body>
+    <form *ngIf="amb as x" (ngSubmit)="guardar('ambulancia', x)" class="border rounded p-3 mb-3" novalidate>
+      <c-row class="g-2">
+        <c-col md="4"><label cLabel for="veh">Vehículo</label><select *ngIf="!x.ambulancia_id; else fijo" cSelect id="veh" name="veh" [(ngModel)]="x.fk_vehiculo_id" required><option [ngValue]="null"></option><option *ngFor="let v of vehiculos" [ngValue]="v.vehiculo_id">{{ v.nombre }}</option></select>
+          <ng-template #fijo><div class="fw-semibold">{{ x.vehiculo_nombre }}</div></ng-template></c-col>
+        <c-col md="2"><label cLabel for="num">N.º de ambulancia</label><input cFormControl id="num" name="num" [(ngModel)]="x.ambulancia_numero" /></c-col>
+        <c-col md="2"><label cLabel for="uni">Unicódigo</label><input cFormControl id="uni" name="uni" [(ngModel)]="x.ambulancia_unicodigo" /></c-col>
+        <c-col md="4"><label cLabel for="tip">Tipología</label><input cFormControl id="tip" name="tip" [(ngModel)]="x.ambulancia_tipologia" placeholder="Soporte vital básico, avanzado..." /></c-col>
+        <c-col md="2"><label cLabel for="zon">Zona</label><input cFormControl id="zon" name="zon" [(ngModel)]="x.ambulancia_zona" /></c-col>
+        <c-col md="2"><label cLabel for="aes">Estado</label><select cSelect id="aes" name="aes" [(ngModel)]="x.ambulancia_estado"><option value="ACTIVO">ACTIVO</option><option value="INACTIVO">INACTIVO</option></select></c-col>
+      </c-row>
+      <div class="mt-3 d-flex gap-2"><button cButton type="submit" color="primary" [disabled]="guardando">Guardar</button><button cButton type="button" color="secondary" variant="outline" (click)="amb = null">Cancelar</button></div>
+    </form>
+    <div class="table-responsive"><table cTable hover small class="align-middle">
+      <thead><tr><th>Vehículo</th><th>Base</th><th>N.º</th><th>Unicódigo</th><th>Tipología</th><th>Zona</th><th>Bodega</th><th>Estado</th><th></th></tr></thead>
+      <tbody><tr *ngIf="!ambulancias.length"><td colspan="9" class="text-center text-body-secondary">Aún no hay ambulancias</td></tr>
+        <tr *ngFor="let x of ambulancias"><td>{{ x.vehiculo_nombre }}</td><td>{{ x.estacion_nombre }}</td><td>{{ x.ambulancia_numero }}</td><td>{{ x.ambulancia_unicodigo }}</td><td>{{ x.ambulancia_tipologia }}</td><td>{{ x.ambulancia_zona }}</td>
+          <td><c-badge [color]="x.bodega_id ? 'success' : 'warning'">{{ x.bodega_id ? 'Sí' : 'Sin bodega' }}</c-badge></td><td><c-badge [color]="x.ambulancia_estado === 'ACTIVO' ? 'success' : 'secondary'">{{ x.ambulancia_estado }}</c-badge></td>
+          <td class="text-end"><button cButton color="primary" variant="outline" size="sm" (click)="abrirAmbulancia(x)" [attr.aria-label]="'Editar ' + x.vehiculo_nombre">Editar</button></td></tr></tbody></table></div>
+    <small class="text-body-secondary">La bodega de cada ambulancia se crea en Inventario > Bodegas; de ahí se descuentan los insumos de la hoja 002.</small>
+  </c-card-body>
+</c-card>
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex justify-content-between align-items-center"><strong>Establecimientos de salud</strong>
+    <button *ngIf="!est" cButton color="primary" size="sm" (click)="abrirEstablecimiento()">Agregar establecimiento</button></c-card-header>
+  <c-card-body>
+    <form *ngIf="est as x" (ngSubmit)="guardar('establecimiento', x)" class="border rounded p-3 mb-3" novalidate>
+      <c-row class="g-2">
+        <c-col md="6"><label cLabel for="enom">Nombre</label><input cFormControl id="enom" name="enom" [(ngModel)]="x.establecimiento_nombre" required /></c-col>
+        <c-col md="3"><label cLabel for="euni">Unicódigo</label><input cFormControl id="euni" name="euni" [(ngModel)]="x.establecimiento_unicodigo" /></c-col>
+        <c-col md="3"><label cLabel for="ees">Estado</label><select cSelect id="ees" name="ees" [(ngModel)]="x.establecimiento_estado"><option value="ACTIVO">ACTIVO</option><option value="INACTIVO">INACTIVO</option></select></c-col>
+      </c-row>
+      <div class="mt-3 d-flex gap-2"><button cButton type="submit" color="primary" [disabled]="guardando">Guardar</button><button cButton type="button" color="secondary" variant="outline" (click)="est = null">Cancelar</button></div>
+    </form>
+    <div class="table-responsive"><table cTable hover small class="align-middle"><thead><tr><th>Nombre</th><th>Unicódigo</th><th>Estado</th><th></th></tr></thead>
+      <tbody><tr *ngIf="!establecimientos.length"><td colspan="4" class="text-center text-body-secondary">Aún no hay establecimientos</td></tr>
+        <tr *ngFor="let x of establecimientos"><td>{{ x.establecimiento_nombre }}</td><td>{{ x.establecimiento_unicodigo }}</td><td><c-badge [color]="x.establecimiento_estado === 'ACTIVO' ? 'success' : 'secondary'">{{ x.establecimiento_estado }}</c-badge></td>
+          <td class="text-end"><button cButton color="primary" variant="outline" size="sm" (click)="abrirEstablecimiento(x)" [attr.aria-label]="'Editar ' + x.establecimiento_nombre">Editar</button></td></tr></tbody></table></div>
+  </c-card-body>
+</c-card>

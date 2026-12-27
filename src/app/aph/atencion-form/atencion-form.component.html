@@ -1,0 +1,230 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <div><strong>Hoja 002{{ a['parte_numero'] ? ' · ' + a['parte_numero'] : '' }}{{ a['atencion_orden'] ? ' · Paciente ' + a['atencion_orden'] : '' }}</strong> <c-badge *ngIf="a.atencion_id" class="ms-2" [color]="color(a.atencion_estado)">{{ a.atencion_estado }}</c-badge>
+      <c-badge *ngIf="inventario as i" class="ms-1" [color]="i.color">{{ i.texto }}</c-badge></div>
+    <div class="d-flex flex-wrap gap-1">
+      <button *ngIf="a.atencion_id" cButton color="light" size="sm" (click)="imprimir()">Imprimir 002</button>
+      <button *ngIf="a['atencion_archivo']" cButton color="light" size="sm" (click)="verEscaneado()">Ver escaneado</button>
+      <button *ngIf="puedeDescontar" cButton color="light" size="sm" [disabled]="ocupado" (click)="descontar()">Descontar del inventario</button>
+      <button *ngIf="a.atencion_estado === 'CERRADA' && supervisa" cButton color="light" size="sm" (click)="conTexto('NOTA')">Agregar nota</button>
+      <button *ngIf="puedeAnular" cButton color="light" size="sm" (click)="conTexto('ANULAR')">Anular</button>
+      <a cButton color="light" size="sm" routerLink="../">Volver</a>
+    </div>
+  </c-card-header>
+  <c-card-body>
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+    <c-alert color="secondary" *ngIf="a.atencion_estado === 'ANULADA'">Hoja anulada: {{ a['atencion_anulado_motivo'] }}</c-alert>
+    <c-alert color="info" *ngFor="let n of a.notas"><strong>Nota de {{ n.usuario }} ({{ n.nota_registro }}):</strong> {{ n.nota_texto }}</c-alert>
+    <ng-container *ngIf="!cargando && !noEncontrada">
+      <c-row class="g-2 mb-3" *ngIf="!a.atencion_id">
+        <c-col md="8"><label cLabel for="parte">Parte del que nace la hoja</label>
+          <ng-select labelForId="parte" [items]="partes" bindLabel="etiqueta" bindValue="parte_id" [typeahead]="buscarParte$" [ngModelOptions]="solo" [(ngModel)]="a.fk_parte_id" (ngModelChange)="elegirParte($event)" placeholder="Busque por número o dirección..." required></ng-select>
+          <small class="text-body-secondary">Solo partes ya completados. Se copian la ambulancia, los tiempos y el personal.</small></c-col>
+        <c-col md="4" *ngIf="personas.length"><label cLabel for="persona">Persona registrada en el parte</label>
+          <ng-select labelForId="persona" [items]="personas" bindLabel="etiqueta" [ngModelOptions]="solo" [ngModel]="null" (ngModelChange)="usarPersona($event)" placeholder="Copiar sus datos..."></ng-select></c-col>
+      </c-row>
+      <fieldset *ngIf="a.fk_parte_id" [disabled]="!editable || ocupado">
+        <nav class="d-flex flex-wrap gap-1 mb-3" aria-label="Secciones de la hoja"><a *ngFor="let l of secciones" role="button" tabindex="0" class="badge text-bg-light border text-decoration-none" (click)="ir(l)" (keydown.enter)="ir(l)">{{ l }}</a></nav>
+        <section class="seccion" id="secA">
+          <header><span>A. Datos de la ambulancia</span></header>
+          <div class="cuerpo">
+            <app-aph-campos class="d-block mb-2" [campos]="C.formulario" [datos]="a"></app-aph-campos>
+            <c-row class="g-2 align-items-end"><c-col md="4"><label cLabel class="mb-1" for="amb">Ambulancia</label><select cSelect id="amb" [ngModelOptions]="solo" [(ngModel)]="a.fk_vehiculo_id" (ngModelChange)="elegirAmbulancia($event)" required><option [ngValue]="null"></option>
+              <option *ngFor="let x of ambulancias" [ngValue]="x.fk_vehiculo_id">{{ x.vehiculo_nombre }}{{ x.ambulancia_numero ? ' · N.º ' + x.ambulancia_numero : '' }}</option></select></c-col>
+              <c-col md="8" *ngFor="let x of ambulancias" [hidden]="x.fk_vehiculo_id !== a.fk_vehiculo_id"><small class="text-body-secondary">Base: {{ x.estacion_nombre || '—' }} · Unicódigo: {{ x.ambulancia_unicodigo || '—' }} · Tipología: {{ x.ambulancia_tipologia || '—' }} · Zona: {{ x.ambulancia_zona || '—' }}</small>
+                <small class="d-block text-warning-emphasis" *ngIf="editable && !x.bodega_id">Esta ambulancia no tiene bodega en Inventario: los insumos no se podrán descontar.</small></c-col></c-row>
+            <c-alert color="warning" class="mt-2 mb-0" *ngIf="!a.atencion_id && !ambulancias.length">El parte no tiene ambulancias. Agréguela en el parte, o regístrela en Ambulancias y establecimientos.</c-alert>
+          </div>
+        </section>
+        <section class="seccion" id="secB">
+          <header><span>B. Datos generales</span></header>
+          <div class="cuerpo">
+            <app-aph-marcas [opciones]="cat.opciones" seccion="B" [marcas]="a.marcas"></app-aph-marcas>
+            <app-aph-campos [campos]="C.paciente" [datos]="a"></app-aph-campos>
+            <div class="text-danger small mt-1" *ngIf="errorDocumento">{{ errorDocumento }}</div>
+            <c-row class="g-2 mt-1" *ngIf="otrasHojas.length"><c-col md="6"><label cLabel class="mb-1" for="madre">Si es recién nacido, hoja de la madre</label><select cSelect id="madre" [ngModelOptions]="solo" [(ngModel)]="a['fk_atencion_madre_id']"><option [ngValue]="null">No aplica</option>
+              <option *ngFor="let h of otrasHojas" [ngValue]="h.atencion_id">Paciente {{ h.atencion_orden }} · {{ h.paciente }}</option></select></c-col></c-row>
+            <div class="sub">Evento</div>
+            <app-aph-campos [campos]="C.evento" [datos]="a"></app-aph-campos>
+          </div>
+        </section>
+        <section class="seccion" id="secC">
+          <header><span>C. Interrogatorio</span></header>
+          <div class="cuerpo">
+            <app-aph-marcas [opciones]="cat.opciones" seccion="C" [marcas]="a.marcas"></app-aph-marcas>
+            <app-aph-campos [campos]="C.interrogatorio" [datos]="a"></app-aph-campos>
+          </div>
+        </section>
+        <section class="seccion" id="secD">
+          <header><span>D. Constantes vitales</span><button *ngIf="editable" cButton type="button" color="primary" size="sm" (click)="a.signos.push({})">Agregar toma</button></header>
+          <div class="cuerpo">
+            <p class="text-body-secondary mb-0" *ngIf="!a.signos.length">Agregue una fila por cada toma del papel.</p>
+            <div class="table-responsive" *ngIf="a.signos.length"><table cTable small class="align-middle mb-0 signos">
+              <thead><tr><th *ngFor="let c of C.signos">{{ c.etiqueta }}</th><th>Glasgow</th><th>RTS</th><th *ngIf="editable"></th></tr></thead>
+              <tbody><tr *ngFor="let s of a.signos; let i = index"><td *ngFor="let c of C.signos"><input cFormControl sizing="sm" [type]="c.tipo === 'numero' ? 'number' : c.tipo === 'hora' ? 'time' : 'text'" step="any" [ngModelOptions]="solo" [(ngModel)]="s[c.campo]" [attr.aria-label]="c.etiqueta + ' ' + (i + 1)" /></td>
+                <td class="text-nowrap fw-semibold">{{ totales(s).glasgow ?? "—" }}/15</td><td class="text-nowrap fw-semibold">{{ totales(s).rts ?? "—" }}/12</td><td class="text-end" *ngIf="editable"><button cButton type="button" color="danger" variant="ghost" size="sm" (click)="a.signos.splice(i, 1)" [attr.aria-label]="'Quitar toma ' + (i + 1)">Quitar</button></td></tr></tbody>
+            </table></div>
+            <div class="mt-3"><app-aph-marcas [opciones]="cat.opciones" seccion="D" [marcas]="a.marcas"></app-aph-marcas></div>
+          </div>
+        </section>
+        <section class="seccion" id="secE">
+          <header><span>E. Examen físico</span></header>
+          <div class="cuerpo">
+            <app-aph-marcas [opciones]="cat.opciones" seccion="E" [marcas]="a.marcas" [titulos]="false"></app-aph-marcas>
+            <app-aph-campos [campos]="C.examen" [datos]="a"></app-aph-campos>
+          </div>
+        </section>
+        <section class="seccion" id="secF">
+          <header><span>F. Diagnóstico presuntivo</span><button *ngIf="editable" cButton type="button" color="primary" size="sm" (click)="a.diagnosticos.push({})">Agregar diagnóstico</button></header>
+          <div class="cuerpo">
+            <p class="text-body-secondary mb-0" *ngIf="!a.diagnosticos.length">Agregue el diagnóstico del papel.</p>
+            <c-row class="g-2 mb-2 align-items-end" *ngFor="let d of a.diagnosticos; let i = index">
+              <c-col md="5"><label cLabel class="mb-1" [for]="'dx' + i">Diagnóstico {{ i + 1 }}</label><input cFormControl [id]="'dx' + i" [ngModelOptions]="solo" [(ngModel)]="d['diagnostico_descripcion']" /></c-col>
+              <c-col md="6"><label cLabel class="mb-1" [for]="'cie' + i">CIE-10</label><ng-select [labelForId]="'cie' + i" [items]="cie10" bindLabel="cie_descripcion" [ngModelOptions]="solo" [(ngModel)]="d['cie']" [compareWith]="mismoCie" [typeahead]="buscarCie$" [readonly]="!editable" [minTermLength]="3" typeToSearchText="Escriba 3 letras o el código" notFoundText="Sin resultados">
+                <ng-template ng-label-tmp let-item="item">{{ item.cie_codigo }} - {{ item.cie_descripcion }}</ng-template><ng-template ng-option-tmp let-item="item"><strong>{{ item.cie_codigo }}</strong> {{ item.cie_descripcion }}</ng-template></ng-select></c-col>
+              <c-col md="1" *ngIf="editable"><button cButton type="button" color="danger" variant="ghost" size="sm" (click)="a.diagnosticos.splice(i, 1)" [attr.aria-label]="'Quitar diagnóstico ' + (i + 1)">Quitar</button></c-col>
+            </c-row>
+          </div>
+        </section>
+        <section class="seccion" id="secG">
+          <header><span>G. Procedimientos</span></header>
+          <div class="cuerpo">
+            <app-aph-marcas [opciones]="cat.opciones" seccion="G" [marcas]="a.marcas"></app-aph-marcas>
+            <app-aph-campos [campos]="C.procedimientos" [datos]="a"></app-aph-campos>
+            <div class="sub d-flex justify-content-between"><span>Medicación, dosis y vía de administración</span><button *ngIf="editable" cButton type="button" color="primary" size="sm" (click)="a.medicacion.push({})">Agregar medicación</button></div>
+            <p class="text-body-secondary mb-0" *ngIf="!a.medicacion.length">Sin medicación registrada.</p>
+            <div class="table-responsive" *ngIf="a.medicacion.length"><table cTable small class="align-middle mb-0 signos">
+              <thead><tr><th *ngFor="let c of C.medicacion">{{ c.etiqueta }}</th><th *ngIf="editable"></th></tr></thead>
+              <tbody><tr *ngFor="let s of a.medicacion; let i = index"><td *ngFor="let c of C.medicacion"><input cFormControl sizing="sm" [type]="c.tipo === 'numero' ? 'number' : c.tipo === 'hora' ? 'time' : 'text'" step="any" [ngModelOptions]="solo" [(ngModel)]="s[c.campo]" [attr.aria-label]="c.etiqueta + ' ' + (i + 1)" /></td>
+                <td class="text-end" *ngIf="editable"><button cButton type="button" color="danger" variant="ghost" size="sm" (click)="a.medicacion.splice(i, 1)" [attr.aria-label]="'Quitar medicación ' + (i + 1)">Quitar</button></td></tr></tbody>
+            </table></div>
+          </div>
+        </section>
+        <section class="seccion" id="secH">
+          <header><span>H. Trauma</span></header>
+          <div class="cuerpo">
+            <app-aph-marcas [opciones]="cat.opciones" seccion="H" [marcas]="a.marcas"></app-aph-marcas>
+            <div class="sub">Localización de las lesiones</div>
+            <app-aph-figuras [lesiones]="a.lesiones" [nombres]="cat.lesiones" [bloqueado]="!editable"></app-aph-figuras>
+          </div>
+        </section>
+        <section class="seccion" id="secI">
+          <header><span>I. Emergencia gineco-obstétrica y neonatal</span><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="ab_obstetricia" [ngModelOptions]="solo" [(ngModel)]="abiertas.obstetricia" /><label class="form-check-label" for="ab_obstetricia">Tiene datos</label></div></header>
+          <div class="cuerpo">
+            <ng-container *ngIf="abiertas.obstetricia"><app-aph-campos [campos]="C.obstetricia" [datos]="a['obstetricia']"></app-aph-campos>
+            <div class="sub d-flex justify-content-between"><span>Contracciones uterinas</span><button *ngIf="editable" cButton type="button" color="primary" size="sm" (click)="a.contracciones.push({})">Agregar contracción</button></div>
+            <p class="text-body-secondary mb-0" *ngIf="!a.contracciones.length">Sin contracciones registradas.</p>
+            <div class="table-responsive" *ngIf="a.contracciones.length"><table cTable small class="align-middle mb-0 signos">
+              <thead><tr><th *ngFor="let c of C.contracciones">{{ c.etiqueta }}</th><th *ngIf="editable"></th></tr></thead>
+              <tbody><tr *ngFor="let s of a.contracciones; let i = index"><td *ngFor="let c of C.contracciones"><input cFormControl sizing="sm" [type]="c.tipo === 'numero' ? 'number' : c.tipo === 'hora' ? 'time' : 'text'" step="any" [ngModelOptions]="solo" [(ngModel)]="s[c.campo]" [attr.aria-label]="c.etiqueta + ' ' + (i + 1)" /></td>
+                <td class="text-end" *ngIf="editable"><button cButton type="button" color="danger" variant="ghost" size="sm" (click)="a.contracciones.splice(i, 1)" [attr.aria-label]="'Quitar contracción ' + (i + 1)">Quitar</button></td></tr></tbody>
+            </table></div></ng-container><span class="text-body-secondary" *ngIf="!abiertas.obstetricia">Sin datos en el papel.</span>
+          </div>
+        </section>
+        <section class="seccion" id="secJ">
+          <header><span>J. Paro cardiorrespiratorio</span><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="ab_pcr" [ngModelOptions]="solo" [(ngModel)]="abiertas.pcr" /><label class="form-check-label" for="ab_pcr">Tiene datos</label></div></header>
+          <div class="cuerpo">
+            <ng-container *ngIf="abiertas.pcr"><app-aph-campos [campos]="C.pcr" [datos]="a['pcr']"></app-aph-campos></ng-container><span class="text-body-secondary" *ngIf="!abiertas.pcr">Sin datos en el papel.</span>
+          </div>
+        </section>
+        <section class="seccion" id="secK">
+          <header><span>K. Estabilización en establecimiento de salud</span><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="ab_estabilizacion" [ngModelOptions]="solo" [(ngModel)]="abiertas.estabilizacion" /><label class="form-check-label" for="ab_estabilizacion">Tiene datos</label></div></header>
+          <div class="cuerpo">
+            <ng-container *ngIf="abiertas.estabilizacion"><app-aph-campos [campos]="C.estabilizacion" [datos]="a['estabilizacion']"></app-aph-campos>
+            <div class="sub">Quien estabiliza</div>
+            <app-aph-campos [campos]="C.firma" [datos]="a.firmas['ESTABILIZA']" prefijo="fe_"></app-aph-campos></ng-container><span class="text-body-secondary" *ngIf="!abiertas.estabilizacion">Sin datos en el papel.</span>
+          </div>
+        </section>
+        <section class="seccion" id="secL">
+          <header><span>L. Custodia de pertenencias</span><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="ab_pertenencias" [ngModelOptions]="solo" [(ngModel)]="abiertas.pertenencias" /><label class="form-check-label" for="ab_pertenencias">Tiene datos</label></div></header>
+          <div class="cuerpo">
+            <ng-container *ngIf="abiertas.pertenencias"><app-aph-campos [campos]="C.pertenencias" [datos]="a['pertenencias']"></app-aph-campos>
+            <div class="sub">Quien entrega</div>
+            <app-aph-campos [campos]="C.firma" [datos]="a.firmas['ENTREGA PERTENENCIAS']" prefijo="fp_"></app-aph-campos>
+            <div class="sub">Quien recibe</div>
+            <app-aph-campos [campos]="C.firmaParentesco" [datos]="a.firmas['RECIBE PERTENENCIAS']" prefijo="fr_"></app-aph-campos></ng-container><span class="text-body-secondary" *ngIf="!abiertas.pertenencias">Sin datos en el papel.</span>
+          </div>
+        </section>
+        <section class="seccion" id="secM">
+          <header><span>M. Descargo de medicamentos y dispositivos médicos</span><button *ngIf="editable" cButton type="button" color="primary" size="sm" (click)="a.insumos.push({})">Agregar producto</button></header>
+          <div class="cuerpo">
+            <p class="small text-body-secondary">Al cerrar la hoja, lo que esté en el catálogo se descuenta de la bodega de la ambulancia.</p>
+            <c-row class="g-2 mb-2 align-items-end" *ngFor="let x of a.insumos; let i = index">
+              <c-col md="4"><label cLabel class="mb-1" [for]="'ip' + i">Producto {{ i + 1 }}</label><ng-select [labelForId]="'ip' + i" [items]="cat.productos" bindLabel="etiqueta" bindValue="producto_id" [ngModelOptions]="solo" [(ngModel)]="x['fk_producto_id']" (change)="elegirProducto(x)" [readonly]="!editable" placeholder="Buscar en el catálogo..."></ng-select></c-col>
+              <c-col md="3" *ngIf="!x['fk_producto_id']"><label cLabel class="mb-1" [for]="'in' + i">Si no está en el catálogo, nombre del papel</label><input cFormControl [id]="'in' + i" [ngModelOptions]="solo" [(ngModel)]="x['insumo_nombre']" /></c-col>
+              <c-col md="3" *ngIf="x['fk_producto_id']"><label cLabel class="mb-1" [for]="'il' + i">Lote</label><select *ngIf="editable; else loteFijo" cSelect [id]="'il' + i" [ngModelOptions]="solo" [(ngModel)]="x['fk_lote_id']" [disabled]="!x['lotes']?.length"><option [ngValue]="null">{{ x['lotes']?.length ? 'El que caduca primero' : 'No aplica o sin existencias' }}</option>
+                <option *ngFor="let l of x['lotes']" [ngValue]="l.lote_id">{{ l.lote_codigo }} · {{ l.lote_caducidad }} · hay {{ l.existencia_cantidad }}</option></select><ng-template #loteFijo><div>{{ x['lote_codigo'] || '—' }}</div></ng-template></c-col>
+              <c-col md="2"><label cLabel class="mb-1" [for]="'ir' + i">Presentación</label><input cFormControl [id]="'ir' + i" [ngModelOptions]="solo" [(ngModel)]="x['insumo_presentacion']" /></c-col>
+              <c-col xs="6" md="2"><label cLabel class="mb-1" [for]="'ic' + i">Consumo</label><input cFormControl type="number" min="0" step="any" [id]="'ic' + i" [ngModelOptions]="solo" [(ngModel)]="x['insumo_cantidad']" required /></c-col>
+              <c-col xs="6" md="1" *ngIf="editable"><button cButton type="button" color="danger" variant="ghost" size="sm" (click)="a.insumos.splice(i, 1)" [attr.aria-label]="'Quitar producto ' + (i + 1)">Quitar</button></c-col>
+            </c-row>
+          </div>
+        </section>
+        <section class="seccion" id="secN">
+          <header><span>N. Observaciones</span></header>
+          <div class="cuerpo">
+            <app-aph-campos [campos]="C.observaciones" [datos]="a"></app-aph-campos>
+          </div>
+        </section>
+        <section class="seccion" id="secO">
+          <header><span>O. Datos de familiares o acompañantes</span><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="ab_acompanante" [ngModelOptions]="solo" [(ngModel)]="abiertas.acompanante" /><label class="form-check-label" for="ab_acompanante">Tiene datos</label></div></header>
+          <div class="cuerpo">
+            <ng-container *ngIf="abiertas.acompanante"><app-aph-campos [campos]="C.acompanante" [datos]="a['acompanante']"></app-aph-campos></ng-container><span class="text-body-secondary" *ngIf="!abiertas.acompanante">Sin datos en el papel.</span>
+          </div>
+        </section>
+        <section class="seccion" id="secP">
+          <header><span>P. Equipo de respuesta y Q. Radio despacho</span></header>
+          <div class="cuerpo">
+            <c-row class="g-2 mb-2 align-items-end" *ngFor="let r of roles">
+              <c-col md="5"><label cLabel class="mb-1" [for]="'eq' + r[0]">{{ r[1] }}</label><ng-select [labelForId]="'eq' + r[0]" [items]="cat.personal" bindLabel="etiqueta" bindValue="personal_id" [ngModelOptions]="solo" [ngModel]="a.equipo[r[0]]['fk_personal_id']" (ngModelChange)="elegirPersonal(r[0], $event)" [readonly]="!editable" placeholder="Buscar en el personal..."></ng-select></c-col>
+              <c-col xs="6" md="3"><label cLabel class="mb-1" [for]="'ea' + r[0]">Apellidos</label><input cFormControl [id]="'ea' + r[0]" [ngModelOptions]="solo" [(ngModel)]="a.equipo[r[0]]['equipo_apellidos']" [readonly]="!!a.equipo[r[0]]['fk_personal_id']" /></c-col>
+              <c-col xs="6" md="4"><label cLabel class="mb-1" [for]="'en' + r[0]">Nombres</label><input cFormControl [id]="'en' + r[0]" [ngModelOptions]="solo" [(ngModel)]="a.equipo[r[0]]['equipo_nombres']" [readonly]="!!a.equipo[r[0]]['fk_personal_id']" /></c-col>
+            </c-row>
+            <div class="sub">Datos de la unidad</div>
+            <app-aph-campos [campos]="C.kilometraje" [datos]="a"></app-aph-campos>
+          </div>
+        </section>
+        <section class="seccion" id="secR">
+          <header><span>R. Datos de destino del paciente</span></header>
+          <div class="cuerpo">
+            <app-aph-campos [campos]="C.destino" [datos]="a"></app-aph-campos>
+            <c-row class="g-2 my-1" *ngIf="a['destino_trasladado']"><c-col md="6"><label cLabel class="mb-1" for="est">Establecimiento de salud que recibe</label><select cSelect id="est" [ngModelOptions]="solo" [(ngModel)]="a['fk_establecimiento_id']" required><option [ngValue]="null"></option>
+              <option *ngFor="let e of cat.establecimientos" [ngValue]="e.establecimiento_id" [disabled]="e.establecimiento_estado !== 'ACTIVO'">{{ e.establecimiento_nombre }}</option></select></c-col><c-col md="6"><app-aph-campos [campos]="C.destinoHoras" [datos]="a" prefijo="dh_"></app-aph-campos></c-col></c-row>
+            <div class="sub">Quien recibe</div>
+            <app-aph-campos [campos]="C.firma" [datos]="a.firmas['RECIBE PACIENTE']" prefijo="fd_"></app-aph-campos>
+            <div class="sub">Quien entrega</div>
+            <app-aph-campos [campos]="C.firma" [datos]="a.firmas['ENTREGA PACIENTE']" prefijo="fg_"></app-aph-campos>
+          </div>
+        </section>
+        <section class="seccion" id="secS">
+          <header><span>S. Exoneración de responsabilidad</span></header>
+          <div class="cuerpo">
+            <app-aph-campos [campos]="C.exoneracion" [datos]="a"></app-aph-campos>
+            <ng-container *ngIf="a['rehusa_atencion'] || a['rehusa_traslado'] || a['rehusa_tratamiento']">
+            <div class="sub">Quien firma la exoneración</div>
+            <app-aph-campos [campos]="C.firmaDocumento" [datos]="a.firmas['EXONERA']" prefijo="fx_"></app-aph-campos></ng-container>
+          </div>
+        </section>
+        <section class="seccion" id="secCierre">
+          <header><span>Cierre de la transcripción</span></header>
+          <div class="cuerpo">
+            <c-alert color="warning" *ngIf="a.avisos.length"><strong>No cuadra en el papel:</strong><ul class="mb-0"><li *ngFor="let x of a.avisos">{{ x }}</li></ul><small>Corrija si es un error de transcripción. Si así consta en el papel, explíquelo en la aclaración.</small></c-alert>
+            <label cLabel for="aclaracion">Aclaración de transcripción</label>
+            <textarea cFormControl id="aclaracion" rows="2" [ngModelOptions]="solo" [(ngModel)]="a['transcripcion_aclaracion']" placeholder="Solo si algo del papel no cuadra o no es legible"></textarea>
+            <div class="mt-3" *ngIf="editable"><label cLabel for="archivo">Hoja firmada y escaneada (PDF, hasta {{ a['escaneado_max_mb'] ?? 10 }} MB)</label>
+              <input cFormControl type="file" id="archivo" accept="application/pdf" #archivo (change)="subir(archivo)" />
+              <small class="text-body-secondary">{{ a['atencion_archivo'] ? 'Ya hay un escaneado; si sube otro, el anterior queda en el histórico.' : 'Al elegirlo se guarda también el borrador.' }}</small></div>
+            <c-alert color="info" class="mt-3 mb-0" *ngIf="editable && a.atencion_id && a.faltantes.length"><strong>Para cerrar falta</strong> (según lo último guardado):<ul class="mb-0"><li *ngFor="let x of a.faltantes">{{ x }}</li></ul></c-alert>
+          </div>
+        </section>
+      </fieldset>
+      <div class="barra d-flex flex-wrap gap-2" *ngIf="a.fk_parte_id && editable">
+        <button cButton type="button" color="primary" [disabled]="ocupado" (click)="guardar()">{{ ocupado ? 'Guardando...' : 'Guardar borrador' }}</button>
+        <button cButton type="button" color="success" [disabled]="ocupado" (click)="cerrar()">Cerrar hoja</button>
+      </div>
+      <p class="small text-body-secondary mt-3 mb-0" *ngIf="a.atencion_id">Transcribe {{ a['transcribe'] }}<span *ngIf="a['cierra']"> · Cerró {{ a['cierra'] }} el {{ a['atencion_cierre'] | date:'dd/MM/yyyy HH:mm' }}</span>
+        <button *ngIf="supervisa && !accesos" cButton type="button" color="link" size="sm" (click)="verAccesos()">Ver quién la ha consultado</button></p>
+      <div class="table-responsive mt-2" *ngIf="accesos"><table cTable small><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th></tr></thead><tbody><tr *ngFor="let x of accesos"><td>{{ x.acceso_registro }}</td><td>{{ x.usuario }}</td><td>{{ x.acceso_accion }}</td></tr></tbody></table></div>
+    </ng-container>
+  </c-card-body>
+</c-card>

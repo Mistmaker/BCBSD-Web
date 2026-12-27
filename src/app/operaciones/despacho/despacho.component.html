@@ -1,0 +1,95 @@
+<c-card class="mb-4">
+  <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);" class="d-flex justify-content-between align-items-center">
+    <strong>{{ e.parte_id ? 'Corregir encabezado ' + e.parte_numero : 'Despacho de emergencias: nuevo parte' }}</strong>
+    <button *ngIf="e.parte_id" cButton type="button" color="light" size="sm" (click)="nuevo()">Cancelar corrección</button>
+  </c-card-header>
+  <c-card-body>
+    <c-alert color="danger" *ngIf="error">{{ error }}</c-alert>
+    <form (ngSubmit)="guardar()" novalidate>
+      <c-row class="g-3">
+        <c-col md="3">
+          <label cLabel for="tipo">Tipo de parte</label>
+          <select cSelect id="tipo" name="tipo" [(ngModel)]="e.parte_tipo" [disabled]="!!e.parte_id" required>
+            <option *ngFor="let t of tipos" [value]="t">{{ t === 'AUXILIO' ? 'Auxilio (PA)' : 'Incendio (PI)' }}</option>
+          </select>
+        </c-col>
+        <c-col md="3">
+          <label cLabel for="estacion">Estación que atiende</label>
+          <select cSelect id="estacion" name="estacion" [(ngModel)]="e.fk_estacion_id" [disabled]="!!e.parte_id" required>
+            <option [ngValue]="null">Seleccione...</option>
+            <option *ngFor="let x of cat.estaciones" [ngValue]="x.estacion_id">{{ x.estacion_nombre }}</option>
+          </select>
+        </c-col>
+        <c-col md="3"><label cLabel for="fecha">Fecha</label><input cFormControl id="fecha" name="fecha" type="date" [(ngModel)]="e.parte_fecha" required /></c-col>
+        <c-col md="3"><label cLabel for="hora">Hora del aviso</label><input cFormControl id="hora" name="hora" type="time" [(ngModel)]="e.parte_hora_aviso" required /></c-col>
+        <c-col md="3">
+          <label cLabel for="forma">Forma de aviso</label>
+          <select cSelect id="forma" name="forma" [(ngModel)]="e.parte_forma_aviso">
+            <option [ngValue]="null">Seleccione...</option>
+            <option *ngFor="let f of cat.formas_aviso" [ngValue]="f">{{ f }}</option>
+          </select>
+        </c-col>
+        <c-col md="3"><label cLabel for="clave">Clave de salida</label><input cFormControl id="clave" name="clave" [(ngModel)]="e.parte_codigo_salida" /></c-col>
+        <c-col md="6">
+          <label cLabel for="unidades">Unidades enviadas</label>
+          <ng-select labelForId="unidades" name="unidades" [items]="cat.vehiculos" bindLabel="vehiculo_placa" bindValue="vehiculo_id" [multiple]="true" [closeOnSelect]="false"
+                     [(ngModel)]="e.vehiculos" placeholder="Seleccione las unidades...">
+            <ng-template ng-label-tmp let-item="item" let-clear="clear"><span class="ng-value-icon left" (click)="clear(item)" aria-hidden="true">×</span>
+              <span class="ng-value-label">{{ item.vehiculo_sigla || item.vehiculo_placa }}</span></ng-template>
+            <ng-template ng-option-tmp let-item="item"><strong>{{ item.vehiculo_sigla }}</strong> {{ item.vehiculo_placa }} <small>{{ item.vehiculo_tipo }}</small></ng-template>
+          </ng-select>
+        </c-col>
+        <c-col md="6"><label cLabel for="calle1">Dirección o calle principal</label><input cFormControl id="calle1" name="calle1" [(ngModel)]="e.parte_calle_principal" required /></c-col>
+        <c-col md="6"><label cLabel for="calle2">Calle secundaria</label><input cFormControl id="calle2" name="calle2" [(ngModel)]="e.parte_calle_secundaria" /></c-col>
+        <c-col md="3">
+          <label cLabel for="provincia">Provincia</label>
+          <select cSelect id="provincia" name="provincia" [(ngModel)]="e.parte_provincia" (ngModelChange)="alCambiarProvincia()">
+            <option [ngValue]="null">Seleccione...</option><option *ngFor="let p of provincias" [ngValue]="+p.state_id">{{ p.state_name }}</option>
+          </select>
+        </c-col>
+        <c-col md="3">
+          <label cLabel for="canton">Cantón</label>
+          <select cSelect id="canton" name="canton" [(ngModel)]="e.parte_canton" (ngModelChange)="alCambiarCanton()">
+            <option [ngValue]="null">Seleccione...</option><option *ngFor="let c of cantones" [ngValue]="+c.town_id">{{ c.town_name }}</option>
+          </select>
+        </c-col>
+        <c-col md="3">
+          <label cLabel for="parroquia">Parroquia</label>
+          <select cSelect id="parroquia" name="parroquia" [(ngModel)]="e.parte_parroquia">
+            <option [ngValue]="null">Seleccione...</option><option *ngFor="let p of parroquias" [ngValue]="+p.parish_id">{{ p.parish_name }}</option>
+          </select>
+        </c-col>
+        <c-col md="3"><label cLabel for="sector">Sector o barrio</label><input cFormControl id="sector" name="sector" [(ngModel)]="e.parte_sector" /></c-col>
+        <c-col md="6"><label cLabel for="referencia">Punto de referencia</label><input cFormControl id="referencia" name="referencia" [(ngModel)]="e.parte_referencia" /></c-col>
+        <c-col md="3"><label cLabel for="telefono">Teléfono del alertante</label><input cFormControl id="telefono" name="telefono" type="tel" [(ngModel)]="e.parte_telefono" /></c-col>
+        <c-col md="12"><label cLabel for="info">Información del alertante</label><textarea cFormControl id="info" name="info" rows="2" [(ngModel)]="e.parte_informacion_alertante"></textarea></c-col>
+      </c-row>
+      <c-alert color="danger" class="mt-3 mb-0" *ngIf="errores.length"><ul class="mb-0"><li *ngFor="let x of errores">{{ x }}</li></ul></c-alert>
+      <button cButton type="submit" color="primary" class="mt-3" [disabled]="guardando"><i class="fa-solid fa-paper-plane"></i> {{ guardando ? 'Guardando...' : e.parte_id ? 'Guardar corrección' : 'Crear parte' }}</button>
+    </form>
+  </c-card-body>
+</c-card>
+
+<c-card class="mb-4">
+  <c-card-header class="d-flex justify-content-between align-items-center">
+    <strong>Despachos de los últimos 7 días <c-badge *ngIf="pendientes" color="danger" class="ms-1">{{ pendientes }} pendiente(s)</c-badge></strong>
+    <button cButton type="button" color="secondary" variant="outline" size="sm" (click)="cargar()">Actualizar</button>
+  </c-card-header>
+  <c-card-body>
+    <div class="table-responsive">
+      <table cTable hover small class="align-middle">
+        <thead><tr><th>Parte</th><th>Aviso</th><th>Estación</th><th>Dirección</th><th>Unidades</th><th>Despachado por</th><th>Completado por</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngIf="!despachos.length"><td colspan="9" class="text-center text-body-secondary">Sin despachos recientes</td></tr>
+          <tr *ngFor="let d of despachos">
+            <td class="text-nowrap fw-semibold">{{ d.parte_numero }}</td>
+            <td class="text-nowrap">{{ d.parte_fecha | date:'dd/MM/yyyy' }} {{ d.parte_hora_aviso }}</td>
+            <td>{{ d.estacion_nombre }}</td><td>{{ d.parte_direccion }}</td><td>{{ d.unidades }}</td><td>{{ d.despachado_por }}</td><td>{{ d.completado_por || '—' }}</td>
+            <td><c-badge [color]="colorEstado(d.parte_estado)">{{ d.parte_estado }}</c-badge></td>
+            <td class="text-end"><button *ngIf="d.parte_estado === 'PENDIENTE'" cButton type="button" color="primary" variant="outline" size="sm" (click)="editar(d)">Corregir</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </c-card-body>
+</c-card>

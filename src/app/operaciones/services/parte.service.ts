@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { CatalogosParte, GuardiaParte, ParteModel, ParteResumen } from '../models/partes.model';
+import { CatalogosDespacho, CatalogosParte, DespachoResumen, EncabezadoParte, GuardiaParte, ParteModel, ParteResumen } from '../models/partes.model';
 import { EstadisticasPartes } from '../models/partes-estadisticas.model';
 
 export interface FiltroPartes { desde?: string; hasta?: string; estacion?: number | null; tipo?: string; estado?: string; q?: string; }
@@ -20,6 +20,14 @@ export class ParteService {
 
   getById(id: number) {
     return this.http.get<ParteModel>(`${this.url}/getPartes.php`, { params: { id } });
+  }
+
+  // ---- Despacho: encabezados pendientes de completar ----
+  getDespachos() { return this.http.get<DespachoResumen[]>(`${this.url}/getDespacho.php`); }
+  getCatalogosDespacho() { return this.http.get<CatalogosDespacho>(`${this.url}/getDespacho.php`, { params: { config: 1 } }); }
+  guardarEncabezado(e: EncabezadoParte) {
+    const u = `${this.url}/setDespacho.php`;
+    return e.parte_id ? this.http.put<{ msg: string; id: number }>(u, e) : this.http.post<{ msg: string; id: number }>(u, e);
   }
 
   getCatalogos() {

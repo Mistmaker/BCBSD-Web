@@ -1,660 +1,190 @@
-<c-row ngPreserveWhitespaces>
-    <c-col xs="12">
-        <c-card class="mb-4">
-            <c-card-header style="background-color: var(--inst-primario);color: var(--inst-primario-texto);">
+<c-row>
+  <c-col xs="12">
+    <c-card class="mb-4">
+      <c-card-header style="background-color: var(--inst-primario); color: var(--inst-primario-texto);">
+        <c-row class="align-items-center">
+          <c-col md="8"><strong>{{ esNueva ? 'Nueva hoja de ruta APH' : 'Hoja de ruta APH' }}{{ hoja.parte_numero ? ' - Parte ' + hoja.parte_numero : '' }}</strong></c-col>
+          <c-col md="4" class="text-md-end"><a cButton routerLink="../" color="primary" size="sm"><i class="fa-solid fa-arrow-left"></i> Volver</a></c-col>
+        </c-row>
+      </c-card-header>
+      <c-card-body>
+        <div class="text-center py-4" *ngIf="cargando"><c-spinner size="sm"></c-spinner> Cargando...</div>
+        <form *ngIf="!cargando && !noEncontrada" (ngSubmit)="guardar()" novalidate>
+          <c-alert color="warning" *ngIf="anterior">Esta hoja se registró antes de enlazarse con un parte. Elija su parte si lo conoce y revise el tipo de emergencia.</c-alert>
 
-                <c-row>
-                    <c-col xs="6">
-                        <strong>Registro de Hoja de Ruta de Emergencias</strong>
-                        <!-- <strong *ngIf="!hojaRuta.aph_hojaruta_id">Registro de salida - Ordenes de Movilización</strong>} -->
-                    </c-col>
-                    <c-col xs="6">
-                        <div class="d-grid gap-1 d-md-flex justify-content-md-end">
-                            <a cButton routerLink="../" color="primary" size="sm"><i class="fa-solid fa-arrow-left"></i> Salir y Cancelar</a>
-                        </div>
-                    </c-col>
-                </c-row>
-            </c-card-header>
-            <c-card-body>
-                <p class="text-body-secondary small">
-                    Nota: Llene los campos requeridos (*) acorde a la información requerida y presione el botón guardar <i class="fa-solid fa-2x fa-save" style="color: #5856d6;"></i> para aplicar los cambios
-                </p>
-
-                <form #form="ngForm" (ngSubmit)="onSubmit(form)" [validated]="customStylesValidated" cForm class="row g-3 needs-validation">
-
-                    <!-- <c-col md="4">
-              <label cLabel class="required-label" for="codigo">Código</label>
-              <c-input-group class="has-validation">
-                <span cInputGroupText><i class="fa fa-weight-hanging"></i></span>
-                <input cFormControl id="codigo" name="codigo" [(ngModel)]="hojaRuta.orden_codigo" disabled="true" readonly type="text" />
-                <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                <c-form-feedback [valid]="false">Ingrese el código</c-form-feedback>
-              </c-input-group>
-            </c-col> -->
-
-                    <!-- <c-col md="4">
-              <label cLabel for="unidad">Unidad</label>
-              <select cSelect id="unidad" name="unidad" required [(ngModel)]="hojaRuta.fk_unidad_id">
-                <option value="">--Seleccione--</option>
-                <option *ngFor="let vehiculo of vehiculos" [value]="vehiculo.vehiculo_id">{{ vehiculo.vehiculo_sigla }} / {{ vehiculo.vehiculo_placa }}</option>
+          <div class="seccion"><span>Emergencia</span></div>
+          <c-row class="g-3">
+            <c-col md="12">
+              <label cLabel for="parte">Parte de servicio</label>
+              <ng-select labelForId="parte" name="parte" [items]="partes" bindLabel="parte_numero" bindValue="parte_id" [(ngModel)]="hoja.fk_parte_id" (change)="alElegirParte($event)"
+                         [typeahead]="buscarParte$" [clearable]="false" placeholder="Busque por número de parte o dirección..." typeToSearchText="Escriba para buscar"
+                         notFoundText="No hay partes con ese texto" [required]="!anterior">
+                <ng-template ng-option-tmp let-item="item">
+                  <strong>{{ item.parte_numero }}</strong> <small class="ms-2">{{ item.parte_tipo }} · {{ item.parte_fecha }} {{ item.hora_aviso }} · {{ item.estacion_nombre }}</small>
+                  <small class="d-block">{{ item.parte_direccion }}<span *ngIf="item.hojas"> · Ya tiene {{ item.hojas }} hoja(s) de ruta</span></small>
+                </ng-template>
+              </ng-select>
+              <small class="text-body-secondary" *ngIf="esNueva">Al elegirlo se copian la estación, la dirección, el responsable y la ambulancia. Puede corregirlos.</small>
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="tipo">Tipo de emergencia</label>
+              <select cSelect id="tipo" name="tipo" [(ngModel)]="hoja.fk_tipo_emergencia" required>
+                <option [ngValue]="null">--Seleccione--</option>
+                <option *ngFor="let t of cat.tipos" [ngValue]="t.aph_hojaruta_tipoemergencia_id">{{ t.aph_hojaruta_tipoemergencia_descripcion }}</option>
               </select>
-              <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-              <c-form-feedback [valid]="false">Seleccione una unidad</c-form-feedback>
-            </c-col> -->
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="estacion">Estación</label>
+              <select cSelect id="estacion" name="estacion" [(ngModel)]="hoja.fk_estacion_id" required>
+                <option [ngValue]="null">--Seleccione--</option>
+                <option *ngFor="let e of cat.estaciones" [ngValue]="e.estacion_id">{{ e.estacion_nombre }}</option>
+              </select>
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="hoja002">N.º de hoja 002 (opcional)</label>
+              <input cFormControl id="hoja002" name="hoja002" [(ngModel)]="hoja.aph_hojaruta_codigo002" />
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="provincia">Provincia</label>
+              <select cSelect id="provincia" name="provincia" [(ngModel)]="hoja.state_id" (ngModelChange)="alCambiarProvincia()">
+                <option [ngValue]="null">--Seleccione--</option>
+                <option *ngFor="let p of provincias" [ngValue]="+p.state_id">{{ p.state_name }}</option>
+              </select>
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="canton">Cantón</label>
+              <select cSelect id="canton" name="canton" [(ngModel)]="hoja.town_id" (ngModelChange)="alCambiarCanton()">
+                <option [ngValue]="null">--Seleccione--</option>
+                <option *ngFor="let c of cantones" [ngValue]="+c.town_id">{{ c.town_name }}</option>
+              </select>
+            </c-col>
+            <c-col md="4">
+              <label cLabel for="parroquia">Parroquia</label>
+              <select cSelect id="parroquia" name="parroquia" [(ngModel)]="hoja.fk_parroquia_id" required>
+                <option [ngValue]="null">--Seleccione--</option>
+                <option *ngFor="let p of parroquias" [ngValue]="+p.parish_id">{{ p.parish_name }}</option>
+              </select>
+            </c-col>
+            <c-col md="12">
+              <label cLabel for="direccion">Dirección</label>
+              <input cFormControl id="direccion" name="direccion" [(ngModel)]="hoja.aph_hojaruta_direccion" required />
+            </c-col>
+            <c-col md="6">
+              <label cLabel for="responsable">Responsable de la atención</label>
+              <ng-select labelForId="responsable" name="responsable" [items]="personal" bindLabel="nombre" bindValue="personal_id" [(ngModel)]="hoja.fk_responsable_atencion"
+                         placeholder="Buscar personal..." required>
+                <ng-template ng-option-tmp let-item="item"><strong>{{ item.nombre }}</strong><small class="d-block">{{ item.puesto_nombre }}</small></ng-template>
+              </ng-select>
+            </c-col>
+            <c-col md="3">
+              <label cLabel for="salida">Salida de la estación</label>
+              <input cFormControl type="datetime-local" id="salida" name="salida" [(ngModel)]="hoja.aph_hojaruta_hora_salida_estacion" required />
+            </c-col>
+            <c-col md="3">
+              <label cLabel for="retorno">Retorno a la estación</label>
+              <input cFormControl type="datetime-local" id="retorno" name="retorno" [(ngModel)]="hoja.aph_hojaruta_hora_retorno_estacion" />
+            </c-col>
+          </c-row>
 
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="fecha">Fecha Registro</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fa fa-calendar"></i></span>
-                            <input cFormControl id="fecha" name="fecha" required [(ngModel)]="hojaRuta.aph_hojaruta_fecha" type="date" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese una fecha y hora correcta!</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
+          <div class="seccion"><span>Unidades</span>
+            <button cButton type="button" color="primary" size="sm" (click)="agregarVehiculo()"><i class="fa-solid fa-plus"></i> Agregar unidad</button></div>
+          <div class="paciente" *ngFor="let v of hoja.vehiculos; let i = index">
+            <c-row class="g-2 align-items-end">
+              <c-col md="4">
+                <label cLabel [for]="'vehiculo' + i">Vehículo</label>
+                <ng-select [labelForId]="'vehiculo' + i" [name]="'vehiculo' + i" [items]="cat.vehiculos" bindLabel="vehiculo_sigla" bindValue="vehiculo_id" [(ngModel)]="v.fk_vehiculo"
+                           placeholder="Buscar vehículo..." required>
+                  <ng-template ng-label-tmp let-item="item">{{ item.vehiculo_sigla || v.fk_vehiculo_sigla }} {{ item.vehiculo_placa }}</ng-template>
+                  <ng-template ng-option-tmp let-item="item"><strong>{{ item.vehiculo_sigla }}</strong> {{ item.vehiculo_placa }} <small>{{ item.vehiculo_tipo }}</small></ng-template>
+                </ng-select>
+              </c-col>
+              <c-col md="7">
+                <label cLabel [for]="'operador' + i">Operador</label>
+                <ng-select [labelForId]="'operador' + i" [name]="'operador' + i" [items]="personal" bindLabel="nombre" bindValue="personal_id" [(ngModel)]="v.fk_operador"
+                           placeholder="Buscar personal..." required></ng-select>
+              </c-col>
+              <c-col md="1" class="text-end">
+                <button cButton type="button" color="danger" variant="outline" size="sm" (click)="hoja.vehiculos.splice(i, 1)" [attr.aria-label]="'Quitar unidad ' + (i + 1)"><i class="fa-solid fa-trash"></i></button>
+              </c-col>
+              <c-col md="2"><label cLabel [for]="'kms' + i">Km de salida</label><input cFormControl type="number" min="0" step="any" [id]="'kms' + i" [name]="'kms' + i" [(ngModel)]="v.aph_hojaruta_vehiculo_kilometraje_salida" /></c-col>
+              <c-col md="2"><label cLabel [for]="'kmr' + i">Km de retorno</label><input cFormControl type="number" min="0" step="any" [id]="'kmr' + i" [name]="'kmr' + i" [(ngModel)]="v.aph_hojaruta_vehiculo_kilometraje_retorno" /></c-col>
+              <c-col md="3" lg="2"><label cLabel [for]="'hs' + i">Salida</label><input cFormControl type="datetime-local" [id]="'hs' + i" [name]="'hs' + i" [(ngModel)]="v.aph_hojaruta_vehiculo_hora_salida" /></c-col>
+              <c-col md="3" lg="3"><label cLabel [for]="'ha' + i">Arribo</label><input cFormControl type="datetime-local" [id]="'ha' + i" [name]="'ha' + i" [(ngModel)]="v.aph_hojaruta_vehiculo_hora_arribo" /></c-col>
+              <c-col md="3" lg="3"><label cLabel [for]="'hr' + i">Retorno</label><input cFormControl type="datetime-local" [id]="'hr' + i" [name]="'hr' + i" [(ngModel)]="v.aph_hojaruta_vehiculo_hora_retorno" /></c-col>
+            </c-row>
+          </div>
 
-                    <c-col md="6">
-                        <label cLabel for="estacion">Estacion</label>
-                        <select cSelect id="estacion" name="estacion" required [(ngModel)]="hojaRuta.fk_estacion_id">
-                            <option value="">--Seleccione--</option>
-                            <option *ngFor="let estacion of estaciones" [value]="estacion.estacion_id">{{ estacion.estacion_nombre }} </option>
-                        </select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione una estacion</c-form-feedback>
-                    </c-col>
+          <div class="seccion"><span>Pacientes</span>
+            <button cButton type="button" color="primary" size="sm" (click)="agregarPaciente()"><i class="fa-solid fa-plus"></i> Agregar paciente</button></div>
+          <p class="text-body-secondary" *ngIf="!hoja.pacientes.length">Sin pacientes registrados.</p>
+          <div class="paciente" *ngFor="let p of hoja.pacientes; let i = index">
+            <div class="d-flex justify-content-between mb-2"><strong>Paciente {{ i + 1 }}</strong>
+              <button cButton type="button" color="danger" variant="outline" size="sm" (click)="quitarPaciente(i)" [attr.aria-label]="'Quitar paciente ' + (i + 1)"><i class="fa-solid fa-trash"></i></button></div>
+            <c-row class="g-2">
+              <c-col md="3">
+                <label cLabel [for]="'ced' + i">Cédula o pasaporte (opcional)</label>
+                <input cFormControl [id]="'ced' + i" [name]="'ced' + i" [(ngModel)]="p.aph_hojaruta_paciente_cedula" appIdentificacion #doc="identificacion" />
+                <div class="invalid-feedback d-block" *ngIf="doc.error">{{ doc.error }}</div>
+              </c-col>
+              <c-col md="3"><label cLabel [for]="'ape' + i">Apellidos</label><input cFormControl [id]="'ape' + i" [name]="'ape' + i" [(ngModel)]="p.aph_hojaruta_paciente_apellidos" /></c-col>
+              <c-col md="3"><label cLabel [for]="'nom' + i">Nombres</label><input cFormControl [id]="'nom' + i" [name]="'nom' + i" [(ngModel)]="p.aph_hojaruta_paciente_nombres" /></c-col>
+              <c-col md="1"><label cLabel [for]="'edad' + i">Edad</label><input cFormControl [id]="'edad' + i" [name]="'edad' + i" [(ngModel)]="p.aph_hojaruta_paciente_edad" /></c-col>
+              <c-col md="2">
+                <label cLabel [for]="'sexo' + i">Sexo</label>
+                <select cSelect [id]="'sexo' + i" [name]="'sexo' + i" [(ngModel)]="p.aph_hojaruta_paciente_sexo">
+                  <option [ngValue]="null">--</option><option *ngFor="let s of cat.sexos" [ngValue]="s">{{ s }}</option>
+                </select>
+              </c-col>
+              <c-col md="6">
+                <label cLabel [for]="'cie' + i">Diagnóstico CIE-10</label>
+                <ng-select [labelForId]="'cie' + i" [name]="'cie' + i" [items]="cie10" bindLabel="cie_descripcion" [(ngModel)]="p.cie" [compareWith]="mismoCie" [typeahead]="buscarCie$"
+                           [minTermLength]="3" placeholder="Código o descripción (mínimo 3 letras)..." typeToSearchText="Escriba al menos 3 letras" notFoundText="Sin resultados">
+                  <ng-template ng-label-tmp let-item="item">{{ item.cie_codigo ? item.cie_codigo + ' - ' : '' }}{{ item.cie_descripcion }}</ng-template>
+                  <ng-template ng-option-tmp let-item="item"><strong>{{ item.cie_codigo }}</strong> {{ item.cie_descripcion }}</ng-template>
+                </ng-select>
+              </c-col>
+              <c-col md="3">
+                <label cLabel [for]="'ini' + i">Condición inicial</label>
+                <select cSelect [id]="'ini' + i" [name]="'ini' + i" [(ngModel)]="p.aph_hojaruta_paciente_condicion_inicial">
+                  <option [ngValue]="null">--</option><option *ngFor="let x of cat.condiciones" [ngValue]="x">{{ x }}</option>
+                </select>
+              </c-col>
+              <c-col md="3">
+                <label cLabel [for]="'fin' + i">Condición final</label>
+                <select cSelect [id]="'fin' + i" [name]="'fin' + i" [(ngModel)]="p.aph_hojaruta_paciente_condicion_final">
+                  <option [ngValue]="null">--</option><option *ngFor="let x of cat.condiciones" [ngValue]="x">{{ x }}</option>
+                </select>
+              </c-col>
+              <c-col md="6"><label cLabel [for]="'dx' + i">Diagnóstico preliminar</label><input cFormControl [id]="'dx' + i" [name]="'dx' + i" [(ngModel)]="p.aph_hojaruta_paciente_diagnostico_preliminar" /></c-col>
+              <c-col md="6"><label cLabel [for]="'des' + i">Destino del paciente</label><input cFormControl [id]="'des' + i" [name]="'des' + i" [(ngModel)]="p.aph_hojaruta_paciente_destino" placeholder="Establecimiento de salud, domicilio, atendido en el lugar..." /></c-col>
+            </c-row>
+          </div>
 
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="hoja002">#Hoja 002</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fa fa-hashtag"></i></span>
-                            <input cFormControl id="hoja002" name="hoja002" [(ngModel)]="hojaRuta.aph_hojaruta_codigo002" required type="number" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese el número de Hoja 002</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
+          <div class="seccion"><span>Medicamentos e insumos utilizados</span>
+            <button cButton type="button" color="primary" size="sm" [disabled]="!hoja.pacientes.length" (click)="agregarMedicamento()"><i class="fa-solid fa-plus"></i> Agregar medicamento</button></div>
+          <p class="text-body-secondary" *ngIf="!hoja.medicamentos.length">{{ hoja.pacientes.length ? 'Sin medicamentos registrados.' : 'Agregue primero a un paciente.' }}</p>
+          <div class="table-responsive" *ngIf="hoja.medicamentos.length">
+            <table cTable small class="align-middle">
+              <thead><tr><th>Paciente</th><th>Medicamento o insumo</th><th>Presentación</th><th style="width: 120px;">Cantidad</th><th></th></tr></thead>
+              <tbody>
+                <tr *ngFor="let m of hoja.medicamentos; let i = index">
+                  <td><select cSelect [name]="'mpac' + i" [(ngModel)]="m.fk_paciente_clave" aria-label="Paciente">
+                    <option [ngValue]="null">--Seleccione--</option>
+                    <option *ngFor="let p of hoja.pacientes; let j = index" [ngValue]="p.clave">{{ etiquetaPaciente(p, j) }}</option></select></td>
+                  <td><input cFormControl [name]="'mnom' + i" [(ngModel)]="m.fk_medicamento_nombre" (change)="alElegirMedicamento(m)" list="lista-medicamentos" aria-label="Medicamento o insumo" /></td>
+                  <td><input cFormControl [name]="'mpre' + i" [(ngModel)]="m.aph_hojaruta_medicamento_presentacion" aria-label="Presentación" /></td>
+                  <td><input cFormControl type="number" min="0" step="any" [name]="'mcan' + i" [(ngModel)]="m.aph_hojaruta_medicamento_cantidad" aria-label="Cantidad" /></td>
+                  <td class="text-end"><button cButton type="button" color="danger" variant="outline" size="sm" (click)="hoja.medicamentos.splice(i, 1)" [attr.aria-label]="'Quitar medicamento ' + (i + 1)"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>
+              </tbody>
+            </table>
+            <datalist id="lista-medicamentos"><option *ngFor="let m of cat.medicamentos" [value]="m.nombre">{{ m.presentacion }}</option></datalist>
+          </div>
 
-                    <c-col md="6">
-                        <label cLabel for="tipo_emergencia">Tipo de emergencia</label>
-                        <select cSelect id="tipo_emergencia" name="tipo_emergencia" required [(ngModel)]="hojaRuta.fk_tipo_emergencia">
-                            <option value="">--Seleccione--</option>
-                            <option *ngFor="let tipo of tiposEmegenciaAPH" [value]="tipo.aph_hojaruta_tipoemergencia_id">{{ tipo.aph_hojaruta_tipoemergencia_descripcion }} </option>
-                        </select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione un tipo de emergencia</c-form-feedback>
-                    </c-col>
-
-                    <hr>
-
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="horaSalida">Fecha y Hora de salida Estación</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="far fa-clock"></i></span>
-                            <input cFormControl id="horaSalida" name="horaSalida" required [(ngModel)]="hojaRuta.aph_hojaruta_hora_salida_estacion" type="datetime-local" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese una fecha y hora correcta!</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="horaRetorno">Fecha y Hora de retorno Estación</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fa fa-clock"></i></span>
-                            <input cFormControl id="horaRetorno" name="horaRetorno" required [(ngModel)]="hojaRuta.aph_hojaruta_hora_retorno_estacion" type="datetime-local" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese una fecha y hora correcta!</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                    <hr>
-
-                    <c-col md="4">
-                        <label cLabel for="provincia">Provincia</label>
-                        <select cSelect id="provincia" name="provincia" (change)="buscarCantones(provincia_id)" required [(ngModel)]="provincia_id">
-                            <option value="">--Seleccione--</option>
-                            <option *ngFor="let provincia of provincias" [value]="provincia.state_id">{{ provincia.state_name }} </option>
-                        </select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione una provincia</c-form-feedback>
-                    </c-col>
-
-                    <c-col md="4" *ngIf="provincia_id">
-                        <label cLabel for="canton">Cantón</label>
-                        <select cSelect id="canton" name="canton" (change)="buscarParroquias(canton_id)" required [(ngModel)]="canton_id">
-                            <option value="">--Seleccione--</option>
-                            <option *ngFor="let canton of cantones" [value]="canton.town_id">{{ canton.town_name }} </option>
-                        </select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione un cantón</c-form-feedback>
-                    </c-col>
-
-                    <c-col md="4" *ngIf="canton_id">
-                        <label cLabel for="parroquia">Parroquia</label>
-                        <select cSelect id="parroquia" name="parroquia" required [(ngModel)]="hojaRuta.fk_parroquia_id">
-                            <option value="">--Seleccione--</option>
-                            <option *ngFor="let parroquia of parroquias" [value]="parroquia.parish_id">{{ parroquia.parish_name }} </option>
-                        </select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione una parroquia</c-form-feedback>
-                    </c-col>
-
-                    <hr>
-
-                    <c-col md="12">
-                        <label cLabel class="required-label" for="destino">Dirección</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="far fa-map"></i></span>
-                            <input cFormControl id="destino" name="destino" [(ngModel)]="hojaRuta.aph_hojaruta_direccion" required type="text" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese el destino</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-                    <hr>
-
-                    <!-- <c-col md="6">
-                        <label cLabel for="unidad">Unidad</label>
-
-                        <ng-select name="unidad" style="width: 100%;" id="unidad" [items]="vehiculos" bindLabel="vehiculo_sigla" bindValue="vehiculo_id" [(ngModel)]="hojaRuta.fk_unidad_id" placeholder="Buscar vehiculo..." [searchable]="true" [clearable]="true" required #vehiculoSelect="ngModel" [ngClass]="{ 'is-invalid': vehiculoSelect.invalid && vehiculoSelect.touched }">
-
-                            <ng-template ng-label-tmp let-item="item">
-                                {{ item.vehiculo_sigla }} {{ item.vehiculo_marca }} - {{ item.vehiculo_tipo }} (Placa: {{ item.vehiculo_placa }})
-                            </ng-template>
-
-                            <ng-template ng-option-tmp let-item="item">
-                                <div>
-                                    <strong>{{ item.vehiculo_sigla }} {{ item.vehiculo_marca }} - {{ item.vehiculo_tipo }} (Placa: {{ item.vehiculo_placa }})</strong><br />
-                                </div>
-                            </ng-template>
-                        </ng-select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione un vehiculo</c-form-feedback>
-                        <div class="invalid-feedback d-block" *ngIf="conductorSelect.invalid && conductorSelect.touched">
-                            Seleccione un conductor válido
-                        </div>
-                    </c-col> -->
-
-                    <c-col md="12">
-                        <label cLabel for="solicita">Responsable de Atención</label>
-                        <ng-select name="solicita" id="solicita" [items]="personal" bindLabel="nombre_completo" bindValue="ppersonal_id" [(ngModel)]="hojaRuta.fk_responsable_atencion" placeholder="Buscar responsable..." [searchable]="true" [clearable]="true" required #personalSelect="ngModel" [ngClass]="{ 'is-invalid': personalSelect.invalid && personalSelect.touched }">
-
-                            <ng-template ng-label-tmp let-item="item">
-                                {{ item.persona_apellidos }} {{ item.persona_nombres }} - {{ item.puesto_nombre }} (ID: {{ item.persona_doc_identidad }})
-                            </ng-template>
-
-                            <ng-template ng-option-tmp let-item="item">
-                                <div>
-                                    <strong>{{ item.persona_apellidos }} {{ item.persona_nombres }} - {{ item.puesto_nombre }}</strong><br />
-                                    <!-- <small>Licencia tipo: {{ item.licencia_categoria }} - Válido hasta: {{ item.conductor_licencia_validez | date }}</small> -->
-                                </div>
-                            </ng-template>
-                        </ng-select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione un responsable</c-form-feedback>
-                    </c-col>
-
-                    <hr>
-
-
-                    <c-col md="12">
-                        <c-row>
-                            <c-col xs="6">
-                                <strong>LISTADO DE PACIENTES</strong>
-
-                            </c-col>
-                            <c-col xs="6">
-                                <div class="d-grid gap-1 d-md-flex justify-content-md-end">
-                                    <button [cModalToggle]="modalPacientes.id" class="justify-content-md-end" cButton color="primary" size="sm"><i class="fa-solid fa-plus"></i></button>
-                                </div>
-                            </c-col>
-                        </c-row>
-                        <table [striped]="true" cTable [responsive]="true">
-                            <thead>
-                                <tr>
-                                    <th scope="col">#</th>
-                                    <th scope="col">Ced.</th>
-                                    <th scope="col">Nombres</th>
-                                    <th scope="col">Diagnostico</th>
-                                    <th scope="col">Condición Inicial</th>
-                                    <th scope="col">Condición Final</th>
-                                    <th scope="col"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr *ngFor="let paciente of hojaRuta.pacientes; let i = index" style="font-size: 12px;">
-                                    <td scope="row">
-                                        {{ i+1 }}
-                                    </td>
-                                    <td>
-                                        {{ textoCedulaPaciente(paciente.aph_hojaruta_paciente_cedula) }}
-                                    </td>
-                                    <td>
-                                        {{ paciente.aph_hojaruta_paciente_apellidos }} {{ paciente.aph_hojaruta_paciente_nombres }}
-                                    </td>
-                                    <td>
-                                        {{ paciente.cie10_descripcion }}
-                                    </td>
-                                    <td>
-                                        {{ paciente.aph_hojaruta_paciente_condicion_inicial }}
-                                    </td>
-                                    <td>
-                                        {{ paciente.aph_hojaruta_paciente_condicion_final }}
-                                    </td>
-                                    <td>
-                                        <button cButton color="primary" (click)="quitarPaciente(i)" size="sm"><i class="fa-solid fa-trash"></i></button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </c-col>
-
-                    <hr>
-
-                    <c-col md="12">
-                        <c-row>
-                            <c-col xs="6">
-                                <strong>VEHICULOS</strong>
-
-                            </c-col>
-                            <c-col xs="6">
-                                <div class="d-grid gap-1 d-md-flex justify-content-md-end">
-                                    <button [cModalToggle]="modalVehiculos.id" class="justify-content-md-end" cButton color="primary" size="sm"><i class="fa-solid fa-plus"></i></button>
-                                </div>
-                            </c-col>
-                        </c-row>
-                        <table [striped]="true" cTable [responsive]="true">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Unidad</th>
-                                    <th scope="col">Operador</th>
-                                    <th scope="col">Kilometrajes</th>
-                                    <th scope="col">Horas</th>
-                                    <th scope="col">Total</th>
-                                    <th scope="col"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr *ngFor="let vehiculo of hojaRuta.vehiculos" style="font-size: 12px;">
-                                    <td scope="row">
-                                        {{ vehiculo.fk_vehiculo_sigla }}
-                                    </td>
-                                    <td>
-                                        {{ vehiculo.fk_operador_nombres }}
-                                    </td>
-                                    <td>
-                                        {{ vehiculo.aph_hojaruta_vehiculo_kilometraje_salida }}
-                                    </td>
-                                    <td>
-                                        {{ vehiculo.aph_hojaruta_vehiculo_kilometraje_retorno }}
-                                    </td>
-                                    <td>
-                                        {{ vehiculo.aph_hojaruta_vehiculo_hora_salida }}
-                                    </td>
-                                    <td>
-                                        <button cButton color="primary" size="sm"><i class="fa-solid fa-trash"></i></button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </c-col>
-
-                    <hr>
-
-                    <c-col md="12">
-                        <c-row>
-                            <c-col xs="6">
-                                <strong>MEDICAMENTOS UTILIZADOS</strong>
-
-                            </c-col>
-                            <c-col xs="6">
-                                <div class="d-grid gap-1 d-md-flex justify-content-md-end">
-                                    <button [cModalToggle]="modalMedicamentos.id" class="justify-content-md-end" cButton color="primary" size="sm"><i class="fa-solid fa-plus"></i></button>
-                                </div>
-                            </c-col>
-                        </c-row>
-                        <table [striped]="true" cTable [responsive]="true">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Paciente</th>
-                                    <th scope="col">Medicamento/Insumo</th>
-                                    <th scope="col">Presentación</th>
-                                    <th scope="col">Cantidad</th>
-                                    <th scope="col"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr *ngFor="let medicamento of hojaRuta.medicamentos" style="font-size: 12px;">
-                                    <td scope="row">
-                                        {{ medicamento.fk_paciente_nombres }}
-                                    </td>
-                                    <td>
-                                        {{ medicamento.fk_medicamento_nombre }}
-                                    </td>
-                                    <td>
-                                        {{ medicamento.aph_hojaruta_medicamento_presentacion }}
-                                    </td>
-                                    <td>
-                                        {{ medicamento.aph_hojaruta_medicamento_cantidad }}
-                                    </td>
-                                    <td>
-                                        <button cButton color="primary" size="sm"><i class="fa-solid fa-trash"></i></button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </c-col>
-
-                    <!-- <c-col md="4">
-                        <label cLabel for="tipo_incidente">Tipo Incidente</label>
-                        <select cSelect id="tipo_incidente" name="tipo_incidente" required [(ngModel)]="hojaRuta.fk_tipo_emergencia">
-                            <option value="">--Seleccione--</option>
-                            <option *ngFor="let incidencia of tiposIncidencias" [value]="incidencia.incidencia_id">{{ incidencia.incidencia_descripcion }} </option>
-                        </select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione un tipo de emergencia</c-form-feedback>
-                    </c-col> -->
-
-                    <!-- <c-col md="12">
-                        <label cLabel for="observaciones">Observaciones</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fa fa-weight-hanging"></i></span>
-                            <textarea cFormControl id="observaciones" name="observaciones" [(ngModel)]="hojaRuta.orden_observaciones"></textarea>
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese una observación</c-form-feedback>
-                        </c-input-group>
-                    </c-col> -->
-
-                    <c-col xs="12">
-                        <button cButton color="primary" type="submit"><i class="fa-solid fa-save"></i> Guardar</button>
-                    </c-col>
-                </form>
-
-                <div>
-                    {{ hojaRuta | json}}
-                </div>
-
-            </c-card-body>
-        </c-card>
-    </c-col>
+          <c-alert color="danger" class="mt-3" *ngIf="errores.length"><ul class="mb-0"><li *ngFor="let e of errores">{{ e }}</li></ul></c-alert>
+          <button cButton color="primary" type="submit" class="mt-3" [disabled]="guardando"><i class="fa-solid fa-save"></i> {{ guardando ? 'Guardando...' : 'Guardar' }}</button>
+        </form>
+      </c-card-body>
+    </c-card>
+  </c-col>
 </c-row>
-
-
-<!-- FORMULARIOS MODALES -->
-<c-modal #modalPacientes id="modalPacientes" alignment="center" size="lg" scrollable>
-    <c-modal-header>
-        <h5 cModalTitle>Registro de Pacientes </h5>
-        <button [cModalToggle]="modalPacientes.id" cButtonClose> </button>
-    </c-modal-header>
-    <c-modal-body>
-        <ng-container>
-
-            <c-card-body>
-                <c-row>
-                    <!-- <p class="text-medium-emphasis small">
-                    Listado de productos existentes (activas o inactivas)
-                </p> -->
-                    <c-col md="12">
-                        <!-- <label cLabel for="cargo">Cargo</label>
-                    <select cSelect id="cargo" name="cargo" required [(ngModel)]="tmpCargoSeleccionado">
-                        <option value="">--Seleccione--</option>
-                        <option *ngFor="let cargo of cargoEstaciones" [value]="cargo">{{ cargo }} </option>
-                    </select>
-                    <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                    <c-form-feedback [valid]="false">Seleccione un tipo de emergencia</c-form-feedback> -->
-                    </c-col>
-
-                    <c-col md="12">
-                        <label cLabel for="tmpCie">CIE10</label>
-                        <ng-select name="tmpCie" id="tmpCie" [items]="cie10" bindLabel="cie_descripcion" bindValue="cie_id" [(ngModel)]="tmp_cie10_id" placeholder="Buscar..." (search)="buscarCie10($event)" [searchable]="true" [clearable]="true" required #personalSelect="ngModel" [ngClass]="{ 'is-invalid': personalSelect.invalid && personalSelect.touched }">
-
-                            <ng-template ng-label-tmp let-item="item">
-                                {{ item.cie_codigo }} - {{ item.cie_descripcion }}
-                            </ng-template>
-
-                            <ng-template ng-option-tmp let-item="item">
-                                <div>
-                                    <strong>{{ item.cie_codigo }} - {{ item.cie_descripcion }} </strong><br />
-
-                                </div>
-                            </ng-template>
-                        </ng-select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione un solicitante</c-form-feedback>
-                    </c-col>
-
-                    <c-col md="12">
-                        <label cLabel for="cedula">Cédula (opcional)</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="far fa-hashtag"></i></span>
-                            <input cFormControl id="cedula" name="cedula" [(ngModel)]="tmp_cedula" type="text" appIdentificacion #idpac="identificacion"
-                                   placeholder="Opcional: si no porta documento, déjela vacía" />
-                            <c-form-feedback [valid]="false">{{ idpac.error ? ('Identificación no válida: ' + idpac.error) : '' }}</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                    <c-col md="12">
-                        <label cLabel class="required-label" for="tmpapellidos">Apellidos</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fa fa-person"></i></span>
-                            <input cFormControl id="tmpapellidos" name="tmpapellidos" [(ngModel)]="tmp_apellidos" required type="text" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese el nombres</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                    <c-col md="12">
-                        <label cLabel class="required-label" for="tmpnombres">Nombres</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fa fa-person"></i></span>
-                            <input cFormControl id="tmpnombres" name="tmpnombres" [(ngModel)]="tmp_nombres" required type="text" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese el nombres</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                    <c-col md="6">
-                        <label cLabel for="condicioninicial">Condicion Inicial</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fa fa-fire-extinguisher"></i></span>
-                            <select cSelect id="condicioninicial" name="condicioninicial" [(ngModel)]="tmp_condicion_inicial">
-                                <option value="">-Seleccione opcion-</option>
-                                <option value="VIVO">VIVO</option>
-                                <option value="MUERTO">MUERTO</option>
-                            </select>
-                        </c-input-group>
-                    </c-col>
-
-                    <c-col md="6">
-                        <label cLabel for="condicionfinal">Condicion Final</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fa fa-fire-extinguisher"></i></span>
-                            <select cSelect id="condicionfinal" name="condicionfinal" [(ngModel)]="tmp_condicion_final">
-                                <option value="">-Seleccione opcion-</option>
-                                <option value="VIVO">VIVO</option>
-                                <option value="MUERTO">MUERTO</option>
-                            </select>
-                        </c-input-group>
-                    </c-col>
-
-
-
-                </c-row>
-            </c-card-body>
-
-        </ng-container>
-    </c-modal-body>
-    <c-modal-footer>
-        <button cButton color="primary" (click)="agregarPaciente()">Agregar Paciente</button>
-        <button [cModalToggle]="modalPacientes.id" id="btnCerrarModalPacientes" cButton color="secondary">
-            Cerrar
-        </button>
-        <!-- <button cButton color="primary">Save changes</button> -->
-    </c-modal-footer>
-</c-modal>
-
-<!-- FORMULARIOS MODALES -->
-<c-modal #modalVehiculos id="modalVehiculos" alignment="center" size="lg" scrollable>
-    <c-modal-header>
-        <h5 cModalTitle>Registro de Vehiculos </h5>
-        <button [cModalToggle]="modalVehiculos.id" cButtonClose> </button>
-    </c-modal-header>
-    <c-modal-body>
-        <ng-container>
-
-            <c-card-body>
-                <c-row>
-                    <c-col md="12">
-                        <label cLabel for="unidad">Unidad</label>
-
-                        <ng-select name="unidad" style="width: 100%;" id="unidad" [items]="vehiculos" bindLabel="vehiculo_sigla" bindValue="vehiculo_id" [(ngModel)]="tmp_vehiculo_id" placeholder="Buscar vehiculo..." [searchable]="true" [clearable]="true" required #vehiculoSelect="ngModel" [ngClass]="{ 'is-invalid': vehiculoSelect.invalid && vehiculoSelect.touched }">
-
-                            <ng-template ng-label-tmp let-item="item">
-                                {{ item.vehiculo_sigla }} {{ item.vehiculo_marca }} - {{ item.vehiculo_tipo }} (Placa: {{ item.vehiculo_placa }})
-                            </ng-template>
-
-                            <ng-template ng-option-tmp let-item="item">
-                                <div>
-                                    <strong>{{ item.vehiculo_sigla }} {{ item.vehiculo_marca }} - {{ item.vehiculo_tipo }} (Placa: {{ item.vehiculo_placa }})</strong><br />
-                                    <!-- <small>Licencia tipo: {{ item.licencia_categoria }} - Válido hasta: {{ item.conductor_licencia_validez | date }}</small> -->
-                                </div>
-                            </ng-template>
-                        </ng-select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione un vehiculo</c-form-feedback>
-                    </c-col>
-
-                    <c-col md="12">
-                        <label cLabel for="operador">Responsable de Atención</label>
-                        <ng-select name="operador" id="operador" [items]="personal" bindLabel="nombre_completo" bindValue="ppersonal_id" [(ngModel)]="tmp_operador_id" placeholder="Buscar responsable..." [searchable]="true" [clearable]="true" required #personalSelect="ngModel" [ngClass]="{ 'is-invalid': personalSelect.invalid && personalSelect.touched }">
-
-                            <ng-template ng-label-tmp let-item="item">
-                                {{ item.persona_apellidos }} {{ item.persona_nombres }} - {{ item.puesto_nombre }} (ID: {{ item.persona_doc_identidad }})
-                            </ng-template>
-
-                            <ng-template ng-option-tmp let-item="item">
-                                <div>
-                                    <strong>{{ item.persona_apellidos }} {{ item.persona_nombres }} - {{ item.puesto_nombre }}</strong><br />
-                                    <!-- <small>Licencia tipo: {{ item.licencia_categoria }} - Válido hasta: {{ item.conductor_licencia_validez | date }}</small> -->
-                                </div>
-                            </ng-template>
-                        </ng-select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione un responsable</c-form-feedback>
-                    </c-col>
-
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="horaSalidaUnidad">Fecha y Hora de salida Estación</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="far fa-clock"></i></span>
-                            <input cFormControl id="horaSalidaUnidad" name="horaSalidaUnidad" required [(ngModel)]="tmp_hora_salida" type="datetime-local" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese una fecha y hora correcta!</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="kmsalida">Kilometraje Salida</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fas fa-tachometer-alt"></i></span>
-                            <input cFormControl id="kmsalida" name="kmsalida" [(ngModel)]="tmp_kilometraje_salida" required type="tel" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese el destino</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="horaRetornoUnidad">Fecha y Hora de retorno Estación</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fa fa-clock"></i></span>
-                            <input cFormControl id="horaRetornoUnidad" name="horaRetornoUnidad" required [(ngModel)]="tmp_hora_retorno" type="datetime-local" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese una fecha y hora correcta!</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="kmretorno">Kilometraje Retorno</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fas fa-tachometer-alt"></i></span>
-                            <input cFormControl id="kmretorno" name="kmretorno" [(ngModel)]="tmp_kilometraje_retorno" required type="tel" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese el destino</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-
-                </c-row>
-            </c-card-body>
-
-        </ng-container>
-    </c-modal-body>
-    <c-modal-footer>
-        <button cButton color="primary" (click)="agregarVehiculo()">Agregar Vehiculo</button>
-        <button [cModalToggle]="modalVehiculos.id" id="btnCerrarModalVehiculos" cButton color="secondary">
-            Cerrar
-        </button>
-        <!-- <button cButton color="primary">Save changes</button> -->
-    </c-modal-footer>
-</c-modal>
-<!-- FORMULARIOS MODALES -->
-<c-modal #modalMedicamentos id="modalMedicamentos" alignment="center" size="lg" scrollable>
-    <c-modal-header>
-        <h5 cModalTitle>Registro de Medicamentos utilizados </h5>
-        <button [cModalToggle]="modalMedicamentos.id" cButtonClose> </button>
-    </c-modal-header>
-    <c-modal-body>
-        <ng-container>
-
-            <c-card-body>
-                <c-row>
-                    <c-col md="12">
-                        <label cLabel for="tmp_paciente">Paciente</label>
-
-                        <ng-select name="tmp_paciente" style="width: 100%;" id="tmp_paciente" [items]="hojaRuta.pacientes" bindLabel="aph_hojaruta_paciente_apellidos" bindValue="clave" [(ngModel)]="tmp_paciente_cedula" placeholder="Buscar paciente..." [searchable]="true" [clearable]="true" required #tmp_paciente="ngModel" [ngClass]="{ 'is-invalid': tmp_paciente.invalid && tmp_paciente.touched }">
-
-                            <ng-template ng-label-tmp let-item="item">
-                                {{ item.aph_hojaruta_paciente_apellidos }} {{ item.aph_hojaruta_paciente_nombres }}
-                            </ng-template>
-
-                            <ng-template ng-option-tmp let-item="item">
-                                <div>
-                                    <strong>{{ item.aph_hojaruta_paciente_apellidos }} {{ item.aph_hojaruta_paciente_nombres }} (Ced.: {{ textoCedulaPaciente(item.aph_hojaruta_paciente_cedula) }})</strong><br />
-                                </div>
-                            </ng-template>
-                        </ng-select>
-                        <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                        <c-form-feedback [valid]="false">Seleccione un paciente</c-form-feedback>
-                    </c-col>
-
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="horaSalidaUnidad">Fecha y Hora de salida Estación</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="far fa-clock"></i></span>
-                            <input cFormControl id="horaSalidaUnidad" name="horaSalidaUnidad" required [(ngModel)]="tmp_hora_salida" type="datetime-local" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese una fecha y hora correcta!</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                    <c-col md="6">
-                        <label cLabel class="required-label" for="kmsalida">Kilometraje Salida</label>
-                        <c-input-group class="has-validation">
-                            <span cInputGroupText><i class="fas fa-tachometer-alt"></i></span>
-                            <input cFormControl id="kmsalida" name="kmsalida" [(ngModel)]="tmp_kilometraje_salida" required type="tel" />
-                            <c-form-feedback [valid]="true">Ok!</c-form-feedback>
-                            <c-form-feedback [valid]="false">Ingrese el destino</c-form-feedback>
-                        </c-input-group>
-                    </c-col>
-
-                </c-row>
-
-
-            </c-card-body>
-
-        </ng-container>
-    </c-modal-body>
-    <c-modal-footer>
-        <button cButton color="primary" (click)="agregarMedicamento()">Agregar Medicamento</button>
-        <button [cModalToggle]="modalMedicamentos.id" id="btnCerrarModalMedicamentos" cButton color="secondary">
-            Cerrar
-        </button>
-        <!-- <button cButton color="primary">Save changes</button> -->
-    </c-modal-footer>
-</c-modal>
